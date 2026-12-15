@@ -136,11 +136,11 @@ def test_catalogo():
 
 def test_catalogo_desconhecido_e_nenhum_catalogo_respondendo():
     with pytest.raises(ValueError, match="Catálogo desconhecido"):
-        fipe_por_placa("ZZA1B23", catalogos="outro")
+        fipe_por_placa("ZZA1B23", catalogo_preco="outro")
     with pytest.raises(ValueError, match="ao menos um"):
-        fipe_candidatos("motos", "HONDA", "BIZ", 2020, catalogos=[])
+        fipe_candidatos("motos", "HONDA", "BIZ", 2020, catalogo_preco=[])
     with pytest.raises(ErroDeConsulta):
-        fipe_candidatos("motos", "HONDA", "BIZ", 1999, catalogos=["parallelum", "tabelafipe"])
+        fipe_candidatos("motos", "HONDA", "BIZ", 1999, catalogo_preco=["parallelum", "tabelafipe"])
 
 
 def test_tudo_exportado_existe():

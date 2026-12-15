@@ -43,8 +43,8 @@ def test_semelhanca(caso):
 
 @pytest.mark.parametrize("caso", ler_casos("fipe_por_placa.json"), ids=lambda caso: caso["descricao"])
 def test_fipe_por_placa(caso):
-    resultado = fipe_por_placa(caso["placa"], fontes=caso["fontes"], conferir=caso["conferir"],
-                               catalogos=caso.get("catalogos", "parallelum"))
+    escolha = {"catalogo_preco": caso["catalogo_preco"]} if "catalogo_preco" in caso else {}
+    resultado = fipe_por_placa(caso["placa"], fontes=caso["fontes"], conferir=caso["conferir"], **escolha)
 
     assert (resultado.veiculo is not None) == caso["encontrou"]
     if caso["encontrou"]:
@@ -67,7 +67,7 @@ def test_fipe_por_placa(caso):
 @pytest.mark.parametrize("caso", ler_casos("fipe_candidatos.json"), ids=lambda caso: caso["descricao"])
 def test_fipe_candidatos(caso):
     candidatos = fipe_candidatos(caso["tipo"], caso["marca"], caso["modelo"], caso["ano_modelo"],
-                                 caso["combustivel"], catalogos=caso["catalogos"])
+                                 caso["combustivel"], catalogo_preco=caso["catalogo_preco"])
     obtidos = [{campo: getattr(candidato, campo) for campo in esperado}
                for candidato, esperado in zip(candidatos, caso["candidatos"])]
     assert len(candidatos) == len(caso["candidatos"])

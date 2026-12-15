@@ -19,7 +19,7 @@ direto na fonte.} Cada informação vem de um lugar:\tabular{lll}{
    Faixa de letras de cada estado (\code{\link[=placa_uf]{placa_uf()}}) \tab Wikipédia em inglês, "Vehicle registration plates of Brazil", que cita o Sinesp/Senatran \tab coletada em 26/10/2026, vem dentro do pacote \cr
    Regras de placa e de RENAVAM \tab as regras públicas de formato (Resolução Contran 780/2019; módulo 11 do RENAVAM) \tab escritas no código \cr
    Tabela FIPE (\code{\link[=fipe_preco]{fipe_preco()}} e afins) \tab API pública do Parallelum (\url{https://fipe.parallelum.com.br}), que repete a tabela de \url{https://veiculos.fipe.org.br} \tab consultada na hora \cr
-   Preço FIPE na busca pela placa e pelo nome, só quando pedida (\code{catalogos = "tabelafipe"}) \tab API pública do tabelafipe.info (\url{https://tabelafipe.info/api-tabela-fipe}), um site independente que repete a tabela FIPE \tab consultada na hora \cr
+   Preço FIPE na busca pela placa e pelo nome, quando o Parallelum falha (\code{catalogo_preco}) \tab API pública do tabelafipe.info (\url{https://tabelafipe.info/api-tabela-fipe}), um site independente que repete a tabela FIPE \tab consultada na hora \cr
    Veículo pela placa (\code{\link[=fipe_por_placa]{fipe_por_placa()}}) \tab página pública \url{https://www.tabelafipebrasil.com/placa/}; e, só quando pedida, a busca por placa do Parallelum \tab consultada na hora \cr
 }
 

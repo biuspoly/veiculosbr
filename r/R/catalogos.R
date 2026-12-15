@@ -1,21 +1,24 @@
 # Os dois catálogos FIPE que a busca pela placa pode usar, com as mesmas perguntas:
-# - "parallelum" (padrão): a API de fipe.R;
-# - "tabelafipe" (só quando pedido): a API pública do tabelafipe.info, um site
-#   independente que repete a tabela FIPE e pede para ser citado.
+# - "parallelum" (o primeiro): a API de fipe.R;
+# - "tabelafipe" (a reserva, para quando o primeiro falhar): a API pública do
+#   tabelafipe.info, um site independente que repete a tabela FIPE e pede para ser citado.
 # A nota de semelhança é sempre a do pacote (semelhanca.R), não a do site: assim os
 # dois catálogos dão os mesmos candidatos. Mesmas regras do pacote em Python.
 
 CATALOGOS = c("parallelum", "tabelafipe")
+# O tabelafipebrasil não é consultado de novo: é o preço que a página da placa já mostrou.
+PAGINA_DA_PLACA = "tabelafipebrasil"
+CATALOGOS_PELA_PLACA = c(CATALOGOS, PAGINA_DA_PLACA)
 ENDERECO_TABELAFIPE = "https://api.tabelafipe.info/api/v1"
 FONTE_TABELAFIPE = "Tabela FIPE, dados via tabelafipe.info"
 
-validar_catalogos = function(catalogos) {
+validar_catalogos = function(catalogos, aceitos = CATALOGOS) {
   if (length(catalogos) == 0) {
-    stop("Informe ao menos um cat\u00e1logo: ", paste(CATALOGOS, collapse = ", "), call. = FALSE)
+    stop("Informe ao menos um cat\u00e1logo: ", paste(aceitos, collapse = ", "), call. = FALSE)
   }
   for (catalogo in catalogos) {
-    if (!(catalogo %in% CATALOGOS)) {
-      stop("Cat\u00e1logo desconhecido: ", catalogo, " (use ", paste(CATALOGOS, collapse = ", "), ")", call. = FALSE)
+    if (!(catalogo %in% aceitos)) {
+      stop("Cat\u00e1logo desconhecido: ", catalogo, " (use ", paste(aceitos, collapse = ", "), ")", call. = FALSE)
     }
   }
   catalogos

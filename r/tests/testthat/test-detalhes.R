@@ -121,10 +121,10 @@ test_that("cat\u00e1logo", {
 })
 
 test_that("cat\u00e1logo desconhecido e nenhum cat\u00e1logo respondendo", {
-  expect_error(fipe_por_placa("ZZA1B23", catalogos = "outro"), "logo desconhecido")
-  expect_error(fipe_candidatos("motos", "HONDA", "BIZ", 2020, catalogos = character()), "ao menos um")
+  expect_error(fipe_por_placa("ZZA1B23", catalogo_preco = "outro"), "logo desconhecido")
+  expect_error(fipe_candidatos("motos", "HONDA", "BIZ", 2020, catalogo_preco = character()), "ao menos um")
   expect_error(
-    fipe_candidatos("motos", "HONDA", "BIZ", 1999, catalogos = c("parallelum", "tabelafipe")),
+    fipe_candidatos("motos", "HONDA", "BIZ", 1999, catalogo_preco = c("parallelum", "tabelafipe")),
     class = "veiculosbr_erro_consulta"
   )
 })

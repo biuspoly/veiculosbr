@@ -15,6 +15,11 @@ ORIGEM_BUSCA_NO_CATALOGO = c(
   parallelum = "busca por semelhan\u00e7a no cat\u00e1logo FIPE",
   tabelafipe = "busca por semelhan\u00e7a no cat\u00e1logo FIPE (dados via tabelafipe.info)"
 )
+AVISO_PRECO_SEM_CONFERIR = "O pre\u00e7o \u00e9 o que a fonte da placa mostrou, sem conferir em outro cat\u00e1logo FIPE."
+AVISO_SEM_PRECO = paste0(
+  "A fonte da placa n\u00e3o mostrou o c\u00f3digo FIPE, e nenhum outro cat\u00e1logo de pre\u00e7o ",
+  "respondeu."
+)
 AVISO_TABELAFIPE = paste0(
   "Pre\u00e7os do cat\u00e1logo: dados via tabelafipe.info (Tabela FIPE), um site independente, ",
   "sem liga\u00e7\u00e3o com a FIPE."
@@ -64,10 +69,13 @@ SEGMENTOS_QUE_NAO_DIZEM_O_TIPO = c("CAMINHONETE", "CAMIONETA", "UTILITARIO")
 #' @param conferir Conferir no catálogo FIPE os códigos que a fonte indicou.
 #' @param maximo_candidatos Quantos candidatos, no máximo, a busca por
 #'   semelhança devolve.
-#' @param catalogos O catálogo FIPE dos preços, na ordem: `"parallelum"`
-#'   (padrão) e/ou `"tabelafipe"`, a API pública do tabelafipe.info (um site
-#'   independente, sem cadastro). O segundo só entra se o primeiro falhar, por
-#'   exemplo quando a cota do dia acaba: `c("parallelum", "tabelafipe")`.
+#' @param catalogo_preco De onde vem o preço, na ordem em que são tentados (o
+#'   seguinte só entra se o anterior falhar, por exemplo quando a cota do dia
+#'   acaba):
+#'   - `"parallelum"`: a API do Parallelum;
+#'   - `"tabelafipe"`: a API pública do tabelafipe.info, um site independente;
+#'   - `"tabelafipebrasil"`: o preço que a página da placa mostrou, sem
+#'     conferir em outro lugar (confiança média, sem o mês de referência).
 #' @return Uma lista com `placa`, `veiculo` (`data.frame` de uma linha ou
 #'   `NULL`), `candidatos` (`data.frame` com `codigo_fipe`, `modelo_fipe`,
 #'   `ano_modelo`, `combustivel`, `preco`, `referencia`, `semelhanca`,
@@ -83,8 +91,9 @@ SEGMENTOS_QUE_NAO_DIZEM_O_TIPO = c("CAMINHONETE", "CAMIONETA", "UTILITARIO")
 #' }
 #' @export
 fipe_por_placa = function(placa, fontes = "tabelafipebrasil", conferir = TRUE,
-                          maximo_candidatos = MAXIMO_DE_CANDIDATOS, catalogos = "parallelum") {
-  catalogos = validar_catalogos(catalogos)
+                          maximo_candidatos = MAXIMO_DE_CANDIDATOS,
+                          catalogo_preco = c("parallelum", "tabelafipe", "tabelafipebrasil")) {
+  catalogos = validar_catalogos(catalogo_preco, CATALOGOS_PELA_PLACA)
   consulta = placa_consultar(placa, fontes)
   resultado = list(
     placa = placa_limpar(placa),
@@ -109,7 +118,14 @@ fipe_por_placa = function(placa, fontes = "tabelafipebrasil", conferir = TRUE,
     ))
   }
 
+  algum_respondeu = FALSE
   for (catalogo in catalogos) {
+    if (catalogo == PAGINA_DA_PLACA) {
+      if (nrow(consulta$fipe) > 0 && veiculo$fonte == FONTE_TABELAFIPEBRASIL) {
+        break
+      }
+      next
+    }
     achado = tryCatch(
       procurar_no_catalogo(consulta, anos_modelo, conferir, maximo_candidatos, catalogo),
       veiculosbr_erro_consulta = function(erro) list(falha = conditionMessage(erro))
@@ -117,9 +133,18 @@ fipe_por_placa = function(placa, fontes = "tabelafipebrasil", conferir = TRUE,
     if (is.null(achado$falha)) {
       resultado$candidatos = achado$candidatos
       resultado$avisos = c(resultado$avisos, achado$avisos)
+      algum_respondeu = TRUE
       break
     }
     resultado$falhas = c(resultado$falhas, paste0("cat\u00e1logo FIPE: ", achado$falha))
+  }
+  # Nenhum catálogo respondeu (ou a vez é da página): o preço que a fonte da placa já mostrou não se perde.
+  if (!algum_respondeu && nrow(consulta$fipe) > 0) {
+    da_fonte = candidatos_da_fonte(consulta, NA_character_, anos_modelo, FALSE, NA_character_)
+    resultado$candidatos = da_fonte$candidatos
+    resultado$avisos = c(resultado$avisos, AVISO_PRECO_SEM_CONFERIR)
+  } else if (!algum_respondeu) {
+    resultado$avisos = c(resultado$avisos, AVISO_SEM_PRECO)
   }
 
   if (nrow(resultado$candidatos) > 1) {
@@ -175,23 +200,23 @@ procurar_no_catalogo = function(consulta, anos_modelo, conferir, maximo_candidat
 #' @param combustivel O combustível, se souber (ajuda a escolher o ano certo).
 #' @param maximo_candidatos Quantos candidatos, no máximo.
 #' @param semelhanca_minima A nota mínima de semelhança (de 0 a 1).
-#' @param catalogos `"parallelum"` (padrão) e/ou `"tabelafipe"`, na ordem. O
-#'   segundo só entra se o primeiro falhar.
+#' @param catalogo_preco `"parallelum"` e/ou `"tabelafipe"`, na ordem. O segundo
+#'   só entra se o primeiro falhar.
 #' @return Um `data.frame` com as colunas de candidatos de [fipe_por_placa()].
-#' @source A API pública do Parallelum (<https://fipe.parallelum.com.br>) e, só
-#'   quando pedida, a do tabelafipe.info
+#' @source A API pública do Parallelum (<https://fipe.parallelum.com.br>) e, se
+#'   ela falhar, a do tabelafipe.info
 #'   (<https://tabelafipe.info/api-tabela-fipe>).
 #' @examples
 #' \dontrun{
 #' fipe_candidatos("motos", "HONDA", "CG 150 JOB", 2005, "Gasolina")
-#' fipe_candidatos("motos", "HONDA", "CG 150 JOB", 2005, "Gasolina", catalogos = "tabelafipe")
+#' fipe_candidatos("motos", "HONDA", "CG 150 JOB", 2005, "Gasolina", catalogo_preco = "tabelafipe")
 #' }
 #' @export
 fipe_candidatos = function(tipo, marca, modelo, ano_modelo, combustivel = NA,
                            maximo_candidatos = MAXIMO_DE_CANDIDATOS,
                            semelhanca_minima = SEMELHANCA_MINIMA_DO_MODELO,
-                           catalogos = "parallelum") {
-  catalogos = validar_catalogos(catalogos)
+                           catalogo_preco = c("parallelum", "tabelafipe")) {
+  catalogos = validar_catalogos(catalogo_preco)
   for (catalogo in catalogos) {
     candidatos = tryCatch(
       candidatos_do_catalogo(catalogo, tipo, marca, modelo, ano_modelo, combustivel, maximo_candidatos, semelhanca_minima),

@@ -1,7 +1,7 @@
 """Os dois catálogos FIPE que a busca pela placa pode usar, com as mesmas perguntas.
 
-- "parallelum" (padrão): a API de fipe.py. 500 consultas por dia sem token.
-- "tabelafipe" (só quando pedido): a API pública do tabelafipe.info
+- "parallelum" (o primeiro): a API de fipe.py. 500 consultas por dia sem token.
+- "tabelafipe" (a reserva, para quando o primeiro falhar): a API pública do tabelafipe.info
   (https://tabelafipe.info/api-tabela-fipe), um site independente que repete a
   tabela FIPE. Sem cadastro, 60 consultas por minuto; pede para ser citado.
 
@@ -30,7 +30,9 @@ from .fipe import (
 from .rede import baixar
 
 CATALOGOS = ("parallelum", "tabelafipe")
-CATALOGOS_PADRAO = ("parallelum",)
+# O tabelafipebrasil não é consultado de novo: é o preço que a página da placa já mostrou.
+PAGINA_DA_PLACA = "tabelafipebrasil"
+CATALOGOS_PELA_PLACA = (*CATALOGOS, PAGINA_DA_PLACA)
 ENDERECO_TABELAFIPE = "https://api.tabelafipe.info/api/v1"
 FONTE_TABELAFIPE = "Tabela FIPE, dados via tabelafipe.info"
 
@@ -42,13 +44,13 @@ class ModeloDoAno:
     codigo_do_ano: str  # no Parallelum traz o combustível (2018-3); no tabelafipe, só o ano
 
 
-def validar_catalogos(catalogos) -> list[str]:
+def validar_catalogos(catalogos, aceitos=CATALOGOS) -> list[str]:
     catalogos = [catalogos] if isinstance(catalogos, str) else list(catalogos)
     if not catalogos:
-        raise ValueError(f"Informe ao menos um catálogo: {', '.join(CATALOGOS)}")
+        raise ValueError(f"Informe ao menos um catálogo: {', '.join(aceitos)}")
     for catalogo in catalogos:
-        if catalogo not in CATALOGOS:
-            raise ValueError(f"Catálogo desconhecido: {catalogo} (use {', '.join(CATALOGOS)})")
+        if catalogo not in aceitos:
+            raise ValueError(f"Catálogo desconhecido: {catalogo} (use {', '.join(aceitos)})")
     return catalogos
 
 

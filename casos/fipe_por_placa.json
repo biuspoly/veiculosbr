@@ -76,15 +76,48 @@
    "aviso_contem": ["parece caminhoes"]},
 
   {"descricao": "o código da página conferido no tabelafipe.info",
-   "placa": "ZZA1B23", "fontes": ["tabelafipebrasil"], "conferir": true, "catalogos": ["tabelafipe"],
+   "placa": "ZZA1B23", "fontes": ["tabelafipebrasil"], "conferir": true, "catalogo_preco": ["tabelafipe"],
    "encontrou": true, "marca": "Honda", "ano_modelo_do_veiculo": 2003,
    "candidatos": [
      {"codigo_fipe": "811019-0", "ano_modelo": 2003, "preco": 7113.0, "confianca": "alta",
       "conferido_no_catalogo": true, "referencia": "dezembro de 2026"}],
    "aviso_contem": ["pode estar errada", "dados via tabelafipe.info"]},
 
+  {"descricao": "o catálogo não responde (não gravado): fica o preço da página, sem conferir",
+   "placa": "ZZB2C34", "fontes": ["tabelafipebrasil"], "conferir": true, "catalogo_preco": ["tabelafipe"],
+   "encontrou": true, "marca": "Volkswagen", "ano_modelo_do_veiculo": 2018,
+   "candidatos": [
+     {"codigo_fipe": "515134-1", "ano_modelo": 2018, "preco": 257276.0, "confianca": "media",
+      "conferido_no_catalogo": false, "referencia": null},
+     {"codigo_fipe": "515151-1", "ano_modelo": 2018, "preco": 234352.0, "confianca": "media",
+      "conferido_no_catalogo": false, "referencia": null}],
+   "aviso_contem": ["sem conferir em outro catálogo", "2 preços da FIPE"], "falha_contem": ["catálogo FIPE:"]},
+
+  {"descricao": "só o preço da página da placa, por escolha",
+   "placa": "ZZA1B23", "fontes": ["tabelafipebrasil"], "conferir": true, "catalogo_preco": ["tabelafipebrasil"],
+   "encontrou": true, "marca": "Honda", "ano_modelo_do_veiculo": 2003,
+   "candidatos": [
+     {"codigo_fipe": "811019-0", "ano_modelo": 2003, "preco": 7191.0, "confianca": "media",
+      "conferido_no_catalogo": false, "referencia": null}],
+   "aviso_contem": ["sem conferir em outro catálogo"]},
+
+  {"descricao": "a página não tem preço: passa para o catálogo seguinte",
+   "placa": "ZZC3D45", "fontes": ["tabelafipebrasil"], "conferir": true,
+   "catalogo_preco": ["tabelafipebrasil", "tabelafipe"],
+   "encontrou": true, "marca": "Honda", "ano_modelo_do_veiculo": 2005,
+   "candidatos": [
+     {"codigo_fipe": "811070-0", "ano_modelo": 2005, "preco": 7902.0, "confianca": "baixa",
+      "conferido_no_catalogo": null, "referencia": "dezembro de 2026"}],
+   "aviso_contem": ["dados via tabelafipe.info"]},
+
+  {"descricao": "a página não tem preço e não há outro catálogo: o aviso diz isso",
+   "placa": "ZZC3D45", "fontes": ["tabelafipebrasil"], "conferir": true, "catalogo_preco": ["tabelafipebrasil"],
+   "encontrou": true, "marca": "Honda", "ano_modelo_do_veiculo": 2005,
+   "candidatos": [],
+   "aviso_contem": ["não mostrou o código FIPE"]},
+
   {"descricao": "sem código na página: os candidatos saem do tabelafipe.info",
-   "placa": "ZZC3D45", "fontes": ["tabelafipebrasil"], "conferir": true, "catalogos": ["tabelafipe"],
+   "placa": "ZZC3D45", "fontes": ["tabelafipebrasil"], "conferir": true, "catalogo_preco": ["tabelafipe"],
    "encontrou": true, "marca": "Honda", "ano_modelo_do_veiculo": 2005,
    "candidatos": [
      {"codigo_fipe": "811070-0", "ano_modelo": 2005, "preco": 7902.0, "confianca": "baixa",

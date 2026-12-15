@@ -21,7 +21,9 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 
 from .catalogos import (
-    CATALOGOS_PADRAO,
+    CATALOGOS,
+    CATALOGOS_PELA_PLACA,
+    PAGINA_DA_PLACA,
     marcas_do_catalogo,
     modelos_do_ano_no_catalogo,
     modelos_do_catalogo,
@@ -31,6 +33,7 @@ from .catalogos import (
 )
 from .fipe import TIPO_NA_API, codigo_do_combustivel
 from .fontes_placa import (
+    FONTE_TABELAFIPEBRASIL,
     FONTES_PADRAO,
     TEXTO_PAGINA_NAO_LIDA,
     TEXTO_PLACA_NAO_ENCONTRADA,
@@ -54,6 +57,8 @@ ORIGEM_BUSCA_NO_CATALOGO = {
     "parallelum": "busca por semelhança no catálogo FIPE",
     "tabelafipe": "busca por semelhança no catálogo FIPE (dados via tabelafipe.info)",
 }
+AVISO_PRECO_SEM_CONFERIR = "O preço é o que a fonte da placa mostrou, sem conferir em outro catálogo FIPE."
+AVISO_SEM_PRECO = "A fonte da placa não mostrou o código FIPE, e nenhum outro catálogo de preço respondeu."
 AVISO_TABELAFIPE = ("Preços do catálogo: dados via tabelafipe.info (Tabela FIPE), um site independente, "
                     "sem ligação com a FIPE.")
 # Na FIPE, estes podem estar em carros (Hilux) ou em caminhões (Daily): quem decide é o catálogo.
@@ -88,9 +93,10 @@ class ResultadoFipePorPlaca:
 
 def fipe_por_placa(placa, fontes=FONTES_PADRAO, conferir: bool = True,
                    maximo_candidatos: int = MAXIMO_DE_CANDIDATOS,
-                   catalogos=CATALOGOS_PADRAO) -> ResultadoFipePorPlaca:
-    """catalogos: "parallelum" e/ou "tabelafipe", na ordem; o segundo só entra se o primeiro falhar."""
-    catalogos = validar_catalogos(catalogos)
+                   catalogo_preco=CATALOGOS_PELA_PLACA) -> ResultadoFipePorPlaca:
+    """fontes: os sites que pesquisam a placa. catalogo_preco: de onde vem o preço, na ordem em que são
+    tentados: "parallelum", "tabelafipe" e "tabelafipebrasil" (o preço que a página da placa mostrou)."""
+    catalogos = validar_catalogos(catalogo_preco, CATALOGOS_PELA_PLACA)
     consulta = placa_consultar(placa, fontes)
     resultado = ResultadoFipePorPlaca(placa=placa_limpar(placa), veiculo=consulta.veiculo,
                                       avisos=list(consulta.avisos), falhas=list(consulta.falhas))
@@ -106,7 +112,12 @@ def fipe_por_placa(placa, fontes=FONTES_PADRAO, conferir: bool = True,
         resultado.avisos.append(f"A fonte não informou o ano-modelo: procurado em {anos_modelo[0]} e "
                                 f"{anos_modelo[1]}, os dois possíveis para o ano de fabricação.")
 
+    algum_respondeu = False
     for catalogo in catalogos:
+        if catalogo == PAGINA_DA_PLACA:
+            if consulta.fipe and veiculo.fonte == FONTE_TABELAFIPEBRASIL:
+                break
+            continue
         try:
             candidatos, avisos = _procurar_no_catalogo(consulta, anos_modelo, conferir, maximo_candidatos, catalogo)
         except ErroDeConsulta as erro:
@@ -114,7 +125,15 @@ def fipe_por_placa(placa, fontes=FONTES_PADRAO, conferir: bool = True,
             continue
         resultado.candidatos = candidatos
         resultado.avisos += avisos
+        algum_respondeu = True
         break
+
+    # Nenhum catálogo respondeu (ou a vez é da página): o preço que a fonte da placa já mostrou não se perde.
+    if not algum_respondeu and consulta.fipe:
+        resultado.candidatos = _candidatos_da_fonte(consulta, None, anos_modelo, False, None, [])
+        resultado.avisos.append(AVISO_PRECO_SEM_CONFERIR)
+    elif not algum_respondeu:
+        resultado.avisos.append(AVISO_SEM_PRECO)
 
     if len(resultado.candidatos) > 1:
         resultado.avisos.append(f"{len(resultado.candidatos)} preços da FIPE podem ser deste veículo: "
@@ -158,12 +177,12 @@ def _aviso_sem_veiculo(falhas: list[str]) -> str:
 def fipe_candidatos(tipo: str, marca, modelo, ano_modelo: int | None, combustivel=None,
                     maximo_candidatos: int = MAXIMO_DE_CANDIDATOS,
                     semelhanca_minima: float = SEMELHANCA_MINIMA_DO_MODELO,
-                    catalogos=CATALOGOS_PADRAO) -> list[CandidatoFipe]:
+                    catalogo_preco=CATALOGOS) -> list[CandidatoFipe]:
     """Os modelos do catálogo FIPE parecidos com marca + modelo, no ano-modelo pedido.
 
-    catalogos: "parallelum" e/ou "tabelafipe", na ordem; o segundo só entra se o primeiro falhar.
+    catalogo_preco: "parallelum" e/ou "tabelafipe", na ordem; o segundo só entra se o primeiro falhar.
     """
-    catalogos = validar_catalogos(catalogos)
+    catalogos = validar_catalogos(catalogo_preco)
     for catalogo in catalogos:
         try:
             return _candidatos_do_catalogo(catalogo, tipo, marca, modelo, ano_modelo, combustivel,
