@@ -32,7 +32,10 @@ test_that("semelhan\u00e7a", {
 test_that("FIPE pela placa", {
   for (caso in ler_casos("fipe_por_placa.json")) {
     rotulo = caso$descricao
-    resultado = fipe_por_placa(caso$placa, fontes = unlist(caso$fontes), conferir = caso$conferir)
+    catalogos = if (is.null(caso$catalogos)) "parallelum" else unlist(caso$catalogos)
+    resultado = fipe_por_placa(
+      caso$placa, fontes = unlist(caso$fontes), conferir = caso$conferir, catalogos = catalogos
+    )
 
     expect_identical(!is.null(resultado$veiculo), caso$encontrou, label = rotulo)
     if (caso$encontrou) {
@@ -59,6 +62,22 @@ test_that("FIPE pela placa", {
     todas_as_falhas = paste(resultado$falhas, collapse = " | ")
     for (trecho in caso$falha_contem) {
       expect_true(grepl(trecho, todas_as_falhas, fixed = TRUE), label = paste(rotulo, "- falha:", trecho))
+    }
+  }
+})
+
+test_that("candidatos pelo nome", {
+  for (caso in ler_casos("fipe_candidatos.json")) {
+    rotulo = caso$descricao
+    candidatos = fipe_candidatos(
+      caso$tipo, caso$marca, caso$modelo, caso$ano_modelo, caso$combustivel, catalogos = unlist(caso$catalogos)
+    )
+    expect_identical(nrow(candidatos), length(caso$candidatos), label = rotulo)
+    for (posicao in seq_along(caso$candidatos)) {
+      esperado = caso$candidatos[[posicao]]
+      for (campo in names(esperado)) {
+        expect_equal(candidatos[[campo]][posicao], esperado[[campo]], label = paste(rotulo, "-", campo))
+      }
     }
   }
 })

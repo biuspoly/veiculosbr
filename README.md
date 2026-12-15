@@ -25,6 +25,7 @@ vem de um lugar:
 | Faixa de letras de cada estado (`placa_uf`) | Wikipédia em inglês, ["Vehicle registration plates of Brazil"](https://en.wikipedia.org/wiki/Vehicle_registration_plates_of_Brazil), que cita o Sinesp/Senatran | coletada em 26/10/2026; vem dentro do pacote |
 | Regras de placa e de RENAVAM | as regras públicas de formato: Resolução Contran 780/2019 (placa Mercosul) e módulo 11 (RENAVAM) | escritas no código |
 | Tabela FIPE (`fipe_*`) | API pública do [Parallelum](https://fipe.parallelum.com.br), que repete a tabela de [veiculos.fipe.org.br](https://veiculos.fipe.org.br) | consultada na hora |
+| Preço FIPE na busca pela placa e pelo nome, **só quando pedida** (`catalogos = "tabelafipe"`) | API pública do [tabelafipe.info](https://tabelafipe.info/api-tabela-fipe), um site independente que repete a tabela FIPE | consultada na hora |
 | Veículo pela placa (`fipe_por_placa`) | a página pública de placa do [tabelafipebrasil.com](https://www.tabelafipebrasil.com); e, **só quando pedida**, a busca por placa do Parallelum | consultada na hora |
 
 O cadastro da placa vem de sites que não são oficiais: se estiver errado ou desatualizado lá, vem errado aqui.
@@ -38,7 +39,8 @@ estiver aberto sai da memória, sem voltar à internet; ao fechar, some.
 ### Boa conduta com os sites
 
 O pacote se identifica (`veiculosbr/<versão>` e o endereço deste repositório), espera entre duas consultas ao
-mesmo site (3 segundos no tabelafipebrasil; 1,5 no Parallelum, que aceita até 50 por minuto) e, quando um
+mesmo site (3 segundos no tabelafipebrasil; 1,5 no Parallelum, que aceita até 50 por minuto, e no
+tabelafipe.info, que aceita até 60) e, quando um
 site recusa (limite de consultas), fica 10 minutos sem consultá-lo. Sites que se protegem com desafio
 anti-robô (placafipe.com, keplaca.com) não são usados.
 
@@ -126,6 +128,25 @@ pesa na cota do dia. Não há função para a tabela inteira: seriam dezenas de 
 Na busca por nome parecido entram todos os modelos da marca, naquele ano, que ficam a até 0,15 da nota do
 melhor (`semelhanca`, de 0 a 1). Sem o ano-modelo, só com o de fabricação, o pacote procura nos dois anos
 possíveis (o veículo fabricado em 2017 pode ser modelo 2017 ou 2018).
+
+A tração grudada nas letras do cadastro ("FH 540 6X4T", "R 450 A6X2", "HILUX CD4X4") é lida como a FIPE
+escreve ("6x4"), para um caminhão 6x4 não vir com o preço do 4x2.
+
+### O segundo catálogo FIPE
+
+Os preços vêm do Parallelum. `fipe_por_placa` e `fipe_candidatos` aceitam outro catálogo, o tabelafipe.info,
+sozinho ou como reserva para quando a cota do dia acabar:
+
+```r
+fipe_por_placa("ABC1D23", catalogos = c("parallelum", "tabelafipe"))   # o segundo só entra se o primeiro falhar
+```
+
+```python
+vb.fipe_por_placa("ABC1D23", catalogos=["parallelum", "tabelafipe"])
+```
+
+Ele não pede cadastro. É um site independente, sem ligação com a FIPE, por isso não é o padrão. O resultado
+avisa quando o preço veio dele.
 
 ### Variáveis de ambiente
 

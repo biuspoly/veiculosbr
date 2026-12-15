@@ -120,6 +120,15 @@ test_that("cat\u00e1logo", {
   expect_error(fipe_marcas("barcos"), "tipo deve ser")
 })
 
+test_that("cat\u00e1logo desconhecido e nenhum cat\u00e1logo respondendo", {
+  expect_error(fipe_por_placa("ZZA1B23", catalogos = "outro"), "logo desconhecido")
+  expect_error(fipe_candidatos("motos", "HONDA", "BIZ", 2020, catalogos = character()), "ao menos um")
+  expect_error(
+    fipe_candidatos("motos", "HONDA", "BIZ", 1999, catalogos = c("parallelum", "tabelafipe")),
+    class = "veiculosbr_erro_consulta"
+  )
+})
+
 test_that("fun\u00e7\u00f5es de placa aceitam vetor", {
   expect_identical(placa_valida(c("ABC1234", "x", NA)), c(TRUE, FALSE, FALSE))
   expect_identical(placa_uf(c("ABC1234", "PIA1B11")), c("PR", "PI"))

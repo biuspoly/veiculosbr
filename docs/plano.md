@@ -80,6 +80,20 @@ Os tipos além de "Motocicleta" vêm do cadastro do Senatran e ainda não foram 
 No mesmo dia: o catálogo separa Flex (código 5), e o pacote procurava flex como Gasolina (1) e
 "Alcool / Gasolina" como Álcool (2). Corrigido.
 
+### Tração e segundo catálogo (15/12/2026)
+
+- O cadastro gruda a tração nas letras ("FH 540 6X4T", "R 450 A6X2", "HILUX CD4X4"), e a busca por nome não a
+  reconhecia: as versões empatavam e a 4x2 vinha primeiro (no FH 540 2021, R$ 525.850 em vez dos R$ 587.341 da
+  6x4). `palavras_do_nome` agora separa a tração.
+- Catálogo novo, **só quando pedido** (`catalogos = "tabelafipe"`, em `fipe_por_placa` e `fipe_candidatos`): a
+  API do tabelafipe.info. Sem cadastro, 60 consultas por minuto, uso livre com citação. Não diz quem mantém, por
+  isso não é o padrão. Usa a nota de semelhança do pacote, não a do site. Conferido ao vivo com 7 veículos: os
+  mesmos códigos, preços e mês do Parallelum.
+- O `robots.txt` de `api.tabelafipe.info` libera a API; o de `tabelafipe.info` fecha `/api/` só naquele endereço.
+- Outros sites de placa vistos no mesmo dia, sem consultar placa nenhuma: carrofipe.com.br e buscafipe.com não
+  mostram captcha e deixam ler as páginas (falta testar); fipeplaca.com.br e consultadeplaca.net têm captcha, e
+  placamaster.com respondeu 403: fora.
+
 ## Dependências
 
 | | R | Python |

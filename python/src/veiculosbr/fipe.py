@@ -143,9 +143,13 @@ def _itens(lista: list[dict]) -> list[ItemDoCatalogo]:
     return [ItemDoCatalogo(str(item["code"]), item["name"]) for item in lista]
 
 
-def _tipo_na_api(tipo: str) -> str:
+def validar_tipo(tipo: str) -> None:
     if tipo not in TIPO_NA_API:
         raise ValueError(f"tipo deve ser um destes: {', '.join(TIPO_NA_API)} (veio {tipo!r})")
+
+
+def _tipo_na_api(tipo: str) -> str:
+    validar_tipo(tipo)
     return TIPO_NA_API[tipo]
 
 

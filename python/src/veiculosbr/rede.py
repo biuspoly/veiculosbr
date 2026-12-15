@@ -23,13 +23,19 @@ SEGUNDOS_ENTRE_CONSULTAS_AO_MESMO_SITE = {
     "www.tabelafipebrasil.com": 3.0,
     # O Parallelum aceita 50 consultas por minuto (cabeçalho x-throttle-limit); 1,5 s deixa em 40.
     "fipe.parallelum.com.br": 1.5,
+    # O tabelafipe.info aceita 60 por minuto.
+    "api.tabelafipe.info": 1.5,
 }
 SEGUNDOS_DE_ESPERA_DA_RESPOSTA = 30
 TENTATIVAS = 2
 SEGUNDOS_ANTES_DE_TENTAR_DE_NOVO = 2
 # Site que disse "chega" (HTTP 429 ou 403) fica sem consulta por este tempo.
 SEGUNDOS_DE_PAUSA_DEPOIS_DE_RECUSA = 600
-APELIDO_DO_SITE = {"fipe.parallelum.com.br": "parallelum", "www.tabelafipebrasil.com": "tabelafipebrasil"}
+APELIDO_DO_SITE = {
+    "fipe.parallelum.com.br": "parallelum",
+    "www.tabelafipebrasil.com": "tabelafipebrasil",
+    "api.tabelafipe.info": "fipeinfo",
+}
 
 
 class ErroDeConsulta(Exception):
@@ -63,7 +69,7 @@ def nome_do_arquivo_gravado(endereco: str) -> str:
     sem_protocolo = re.sub(r"^https?://", "", endereco)
     site, _, caminho = sem_protocolo.partition("/")
     site = APELIDO_DO_SITE.get(site, site)
-    caminho = re.sub(r"^api/v2/", "", caminho)
+    caminho = re.sub(r"^api/v[0-9]+/", "", caminho)
     return re.sub(r"[^A-Za-z0-9.-]", "_", f"{site}/{caminho}")
 
 

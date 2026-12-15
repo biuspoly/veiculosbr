@@ -75,6 +75,22 @@
       "conferido_no_catalogo": true, "referencia": "outubro de 2026"}],
    "aviso_contem": ["parece caminhoes"]},
 
+  {"descricao": "o código da página conferido no tabelafipe.info",
+   "placa": "ZZA1B23", "fontes": ["tabelafipebrasil"], "conferir": true, "catalogos": ["tabelafipe"],
+   "encontrou": true, "marca": "Honda", "ano_modelo_do_veiculo": 2003,
+   "candidatos": [
+     {"codigo_fipe": "811019-0", "ano_modelo": 2003, "preco": 7113.0, "confianca": "alta",
+      "conferido_no_catalogo": true, "referencia": "dezembro de 2026"}],
+   "aviso_contem": ["pode estar errada", "dados via tabelafipe.info"]},
+
+  {"descricao": "sem código na página: os candidatos saem do tabelafipe.info",
+   "placa": "ZZC3D45", "fontes": ["tabelafipebrasil"], "conferir": true, "catalogos": ["tabelafipe"],
+   "encontrou": true, "marca": "Honda", "ano_modelo_do_veiculo": 2005,
+   "candidatos": [
+     {"codigo_fipe": "811070-0", "ano_modelo": 2005, "preco": 7902.0, "confianca": "baixa",
+      "conferido_no_catalogo": null, "referencia": "dezembro de 2026"}],
+   "aviso_contem": ["pode estar errada", "dados via tabelafipe.info"]},
+
   {"descricao": "a fonte não responde (o site recusou): não é 'não encontrada'",
    "placa": "ZZG7H89", "fontes": ["tabelafipebrasil"], "conferir": true,
    "encontrou": false, "marca": null, "ano_modelo_do_veiculo": null,

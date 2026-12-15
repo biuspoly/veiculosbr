@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import veiculosbr
-from veiculosbr import fipe_marcas, fipe_preco, rede
+from veiculosbr import fipe_candidatos, fipe_marcas, fipe_por_placa, fipe_preco, rede
 from veiculosbr.fipe import codigo_do_combustivel, valor_em_reais
 from veiculosbr.fontes_placa import ler_pagina_tabelafipebrasil, placa_consultar
 from veiculosbr.pagina_de_placa import tipo_pelo_segmento
@@ -132,6 +132,15 @@ def test_catalogo():
     assert precos[0].fonte.startswith("Tabela FIPE, pela API do Parallelum")
     with pytest.raises(ValueError):
         fipe_marcas("barcos")
+
+
+def test_catalogo_desconhecido_e_nenhum_catalogo_respondendo():
+    with pytest.raises(ValueError, match="Catálogo desconhecido"):
+        fipe_por_placa("ZZA1B23", catalogos="outro")
+    with pytest.raises(ValueError, match="ao menos um"):
+        fipe_candidatos("motos", "HONDA", "BIZ", 2020, catalogos=[])
+    with pytest.raises(ErroDeConsulta):
+        fipe_candidatos("motos", "HONDA", "BIZ", 1999, catalogos=["parallelum", "tabelafipe"])
 
 
 def test_tudo_exportado_existe():

@@ -1,0 +1,17 @@
+[
+  {"descricao": "tabelafipe.info pedido sozinho",
+   "tipo": "motos", "marca": "HONDA", "modelo": "CG 150 JOB", "ano_modelo": 2005, "combustivel": "Gasolina",
+   "catalogos": ["tabelafipe"],
+   "candidatos": [
+     {"codigo_fipe": "811070-0", "ano_modelo": 2005, "combustivel": "Gasolina", "preco": 7902.0,
+      "referencia": "dezembro de 2026", "semelhanca": 0.92,
+      "origem": "busca por semelhança no catálogo FIPE (dados via tabelafipe.info)"}]},
+
+  {"descricao": "tração grudada na letra, e o Parallelum sem resposta (não gravada): vale o segundo catálogo",
+   "tipo": "caminhoes", "marca": "SCANIA", "modelo": "R 450 A6X2", "ano_modelo": 2020, "combustivel": "Diesel",
+   "catalogos": ["parallelum", "tabelafipe"],
+   "candidatos": [
+     {"codigo_fipe": "513274-6", "ano_modelo": 2020, "combustivel": "Diesel", "preco": 490488.0,
+      "referencia": "dezembro de 2026", "semelhanca": 0.914,
+      "origem": "busca por semelhança no catálogo FIPE (dados via tabelafipe.info)"}]}
+]

@@ -11,7 +11,14 @@ SEMELHANCA_MINIMA_DA_MARCA = 0.6
 SEMELHANCA_MINIMA_DO_MODELO = 0.3
 DISTANCIA_MAXIMA_ATE_O_MELHOR = 0.15
 MAXIMO_DE_CANDIDATOS = 10
-ORIGEM_BUSCA_NO_CATALOGO = "busca por semelhan\u00e7a no cat\u00e1logo FIPE"
+ORIGEM_BUSCA_NO_CATALOGO = c(
+  parallelum = "busca por semelhan\u00e7a no cat\u00e1logo FIPE",
+  tabelafipe = "busca por semelhan\u00e7a no cat\u00e1logo FIPE (dados via tabelafipe.info)"
+)
+AVISO_TABELAFIPE = paste0(
+  "Pre\u00e7os do cat\u00e1logo: dados via tabelafipe.info (Tabela FIPE), um site independente, ",
+  "sem liga\u00e7\u00e3o com a FIPE."
+)
 # Na FIPE, estes podem estar em carros (Hilux) ou em caminhões (Daily): quem decide é o catálogo.
 SEGMENTOS_QUE_NAO_DIZEM_O_TIPO = c("CAMINHONETE", "CAMIONETA", "UTILITARIO")
 
@@ -57,6 +64,10 @@ SEGMENTOS_QUE_NAO_DIZEM_O_TIPO = c("CAMINHONETE", "CAMIONETA", "UTILITARIO")
 #' @param conferir Conferir no catálogo FIPE os códigos que a fonte indicou.
 #' @param maximo_candidatos Quantos candidatos, no máximo, a busca por
 #'   semelhança devolve.
+#' @param catalogos O catálogo FIPE dos preços, na ordem: `"parallelum"`
+#'   (padrão) e/ou `"tabelafipe"`, a API pública do tabelafipe.info (um site
+#'   independente, sem cadastro). O segundo só entra se o primeiro falhar, por
+#'   exemplo quando a cota do dia acaba: `c("parallelum", "tabelafipe")`.
 #' @return Uma lista com `placa`, `veiculo` (`data.frame` de uma linha ou
 #'   `NULL`), `candidatos` (`data.frame` com `codigo_fipe`, `modelo_fipe`,
 #'   `ano_modelo`, `combustivel`, `preco`, `referencia`, `semelhanca`,
@@ -72,7 +83,8 @@ SEGMENTOS_QUE_NAO_DIZEM_O_TIPO = c("CAMINHONETE", "CAMIONETA", "UTILITARIO")
 #' }
 #' @export
 fipe_por_placa = function(placa, fontes = "tabelafipebrasil", conferir = TRUE,
-                          maximo_candidatos = MAXIMO_DE_CANDIDATOS) {
+                          maximo_candidatos = MAXIMO_DE_CANDIDATOS, catalogos = "parallelum") {
+  catalogos = validar_catalogos(catalogos)
   consulta = placa_consultar(placa, fontes)
   resultado = list(
     placa = placa_limpar(placa),
@@ -97,35 +109,18 @@ fipe_por_placa = function(placa, fontes = "tabelafipebrasil", conferir = TRUE,
     ))
   }
 
-  resultado = tryCatch(
-    {
-      tipo_e_avisos = tipo_do_veiculo(veiculo)
-      resultado$avisos = c(resultado$avisos, tipo_e_avisos$avisos)
-      tipo = tipo_e_avisos$tipo
-      if (!is.na(tipo)) {
-        if (nrow(consulta$fipe) > 0) {
-          da_fonte = candidatos_da_fonte(consulta, tipo, anos_modelo, conferir)
-          resultado$candidatos = da_fonte$candidatos
-          resultado$avisos = c(resultado$avisos, da_fonte$avisos)
-        } else {
-          for (ano_modelo in anos_modelo) {
-            resultado$candidatos = rbind(
-              resultado$candidatos,
-              fipe_candidatos(tipo, veiculo$marca, veiculo$modelo, ano_modelo, veiculo$combustivel, maximo_candidatos)
-            )
-          }
-          if (nrow(resultado$candidatos) == 0) {
-            resultado$avisos = c(resultado$avisos, "Nenhum modelo parecido na tabela FIPE para esta marca e ano.")
-          }
-        }
-      }
-      resultado
-    },
-    veiculosbr_erro_consulta = function(erro) {
-      resultado$falhas = c(resultado$falhas, paste0("cat\u00e1logo FIPE: ", conditionMessage(erro)))
-      resultado
+  for (catalogo in catalogos) {
+    achado = tryCatch(
+      procurar_no_catalogo(consulta, anos_modelo, conferir, maximo_candidatos, catalogo),
+      veiculosbr_erro_consulta = function(erro) list(falha = conditionMessage(erro))
+    )
+    if (is.null(achado$falha)) {
+      resultado$candidatos = achado$candidatos
+      resultado$avisos = c(resultado$avisos, achado$avisos)
+      break
     }
-  )
+    resultado$falhas = c(resultado$falhas, paste0("cat\u00e1logo FIPE: ", achado$falha))
+  }
 
   if (nrow(resultado$candidatos) > 1) {
     resultado$avisos = c(resultado$avisos, paste0(
@@ -134,6 +129,37 @@ fipe_por_placa = function(placa, fontes = "tabelafipebrasil", conferir = TRUE,
   }
   rownames(resultado$candidatos) = NULL
   resultado
+}
+
+procurar_no_catalogo = function(consulta, anos_modelo, conferir, maximo_candidatos, catalogo) {
+  veiculo = consulta$veiculo
+  tipo_e_avisos = tipo_do_veiculo(veiculo, catalogo)
+  avisos = tipo_e_avisos$avisos
+  tipo = tipo_e_avisos$tipo
+  if (is.na(tipo)) {
+    return(list(candidatos = candidatos_vazios(), avisos = avisos))
+  }
+
+  if (nrow(consulta$fipe) > 0) {
+    da_fonte = candidatos_da_fonte(consulta, tipo, anos_modelo, conferir, catalogo)
+    candidatos = da_fonte$candidatos
+    avisos = c(avisos, da_fonte$avisos)
+  } else {
+    candidatos = candidatos_vazios()
+    for (ano_modelo in anos_modelo) {
+      candidatos = rbind(candidatos, candidatos_do_catalogo(
+        catalogo, tipo, veiculo$marca, veiculo$modelo, ano_modelo, veiculo$combustivel,
+        maximo_candidatos, SEMELHANCA_MINIMA_DO_MODELO
+      ))
+    }
+    if (nrow(candidatos) == 0) {
+      avisos = c(avisos, "Nenhum modelo parecido na tabela FIPE para esta marca e ano.")
+    }
+  }
+  if (catalogo == "tabelafipe" && any(!is.na(candidatos$referencia))) {
+    avisos = c(avisos, AVISO_TABELAFIPE)
+  }
+  list(candidatos = candidatos, avisos = avisos)
 }
 
 #' Modelos da FIPE parecidos com marca e modelo
@@ -149,51 +175,64 @@ fipe_por_placa = function(placa, fontes = "tabelafipebrasil", conferir = TRUE,
 #' @param combustivel O combustível, se souber (ajuda a escolher o ano certo).
 #' @param maximo_candidatos Quantos candidatos, no máximo.
 #' @param semelhanca_minima A nota mínima de semelhança (de 0 a 1).
+#' @param catalogos `"parallelum"` (padrão) e/ou `"tabelafipe"`, na ordem. O
+#'   segundo só entra se o primeiro falhar.
 #' @return Um `data.frame` com as colunas de candidatos de [fipe_por_placa()].
-#' @source A API pública do Parallelum (<https://fipe.parallelum.com.br>).
+#' @source A API pública do Parallelum (<https://fipe.parallelum.com.br>) e, só
+#'   quando pedida, a do tabelafipe.info
+#'   (<https://tabelafipe.info/api-tabela-fipe>).
 #' @examples
 #' \dontrun{
 #' fipe_candidatos("motos", "HONDA", "CG 150 JOB", 2005, "Gasolina")
+#' fipe_candidatos("motos", "HONDA", "CG 150 JOB", 2005, "Gasolina", catalogos = "tabelafipe")
 #' }
 #' @export
 fipe_candidatos = function(tipo, marca, modelo, ano_modelo, combustivel = NA,
                            maximo_candidatos = MAXIMO_DE_CANDIDATOS,
-                           semelhanca_minima = SEMELHANCA_MINIMA_DO_MODELO) {
+                           semelhanca_minima = SEMELHANCA_MINIMA_DO_MODELO,
+                           catalogos = "parallelum") {
+  catalogos = validar_catalogos(catalogos)
+  for (catalogo in catalogos) {
+    candidatos = tryCatch(
+      candidatos_do_catalogo(catalogo, tipo, marca, modelo, ano_modelo, combustivel, maximo_candidatos, semelhanca_minima),
+      veiculosbr_erro_consulta = function(erro) erro
+    )
+    if (is.data.frame(candidatos)) {
+      return(candidatos)
+    }
+  }
+  stop(candidatos) # nenhum catálogo respondeu: vale o erro do último
+}
+
+candidatos_do_catalogo = function(catalogo, tipo, marca, modelo, ano_modelo, combustivel,
+                                  maximo_candidatos, semelhanca_minima) {
   if (is.na(ano_modelo)) {
     return(candidatos_vazios())
   }
-  codigo_da_marca = codigo_da_marca(tipo, marca)
+  codigo_da_marca = codigo_da_marca(catalogo, tipo, marca)
   if (is.na(codigo_da_marca)) {
     return(candidatos_vazios())
   }
 
-  notas = numeric()
-  codigos_do_modelo = character()
-  nomes_do_modelo = character()
-  codigos_do_ano = character()
-  for (codigo_do_ano in codigos_de_ano_da_marca(tipo, codigo_da_marca, ano_modelo, combustivel)) {
-    modelos = fipe_modelos_do_ano(tipo, codigo_da_marca, codigo_do_ano)
-    if (nrow(modelos) == 0) {
-      next
-    }
-    notas_do_ano = semelhanca(modelo, modelos$nome)
-    parecidos = notas_do_ano >= semelhanca_minima
-    notas = c(notas, notas_do_ano[parecidos])
-    codigos_do_modelo = c(codigos_do_modelo, modelos$codigo[parecidos])
-    nomes_do_modelo = c(nomes_do_modelo, modelos$nome[parecidos])
-    codigos_do_ano = c(codigos_do_ano, rep(codigo_do_ano, sum(parecidos)))
+  modelos = modelos_do_ano_no_catalogo(catalogo, tipo, codigo_da_marca, ano_modelo, combustivel)
+  if (nrow(modelos) == 0) {
+    return(candidatos_vazios())
   }
-  if (length(notas) == 0) {
+  modelos$nota = semelhanca(modelo, modelos$nome)
+  modelos = modelos[modelos$nota >= semelhanca_minima, ]
+  if (nrow(modelos) == 0) {
     return(candidatos_vazios())
   }
 
   # method = "radix": a mesma ordem de texto do Python, sem depender do idioma do computador.
-  ordem = order(-notas, nomes_do_modelo, method = "radix")
-  perto_do_melhor = notas[ordem] >= max(notas) - DISTANCIA_MAXIMA_ATE_O_MELHOR
+  ordem = order(-modelos$nota, modelos$nome, method = "radix")
+  perto_do_melhor = modelos$nota[ordem] >= max(modelos$nota) - DISTANCIA_MAXIMA_ATE_O_MELHOR
   escolhidos = utils::head(ordem[perto_do_melhor], maximo_candidatos)
 
   candidatos = lapply(escolhidos, function(posicao) {
-    preco = fipe_preco_do_modelo(tipo, codigo_da_marca, codigos_do_modelo[posicao], codigos_do_ano[posicao])
+    preco = preco_do_modelo_no_catalogo(
+      catalogo, tipo, codigo_da_marca, modelos$codigo[posicao], modelos$codigo_do_ano[posicao], combustivel
+    )
     if (nrow(preco) == 0) {
       return(NULL)
     }
@@ -204,14 +243,20 @@ fipe_candidatos = function(tipo, marca, modelo, ano_modelo, combustivel = NA,
       combustivel = preco$combustivel,
       preco = preco$preco,
       referencia = preco$referencia,
-      semelhanca = notas[posicao],
+      semelhanca = modelos$nota[posicao],
       confianca = "baixa",
-      origem = ORIGEM_BUSCA_NO_CATALOGO,
+      origem = unname(ORIGEM_BUSCA_NO_CATALOGO[catalogo]),
       conferido_no_catalogo = NA
     )
   })
   candidatos = Filter(Negate(is.null), candidatos)
-  if (length(candidatos) == 0) candidatos_vazios() else do.call(rbind, candidatos)
+  if (length(candidatos) == 0) {
+    return(candidatos_vazios())
+  }
+  candidatos = do.call(rbind, candidatos)
+  # O Parallelum já separa os modelos pelo combustível; o tabelafipe.info só diz o combustível junto do preço.
+  do_combustivel = mesmo_combustivel(candidatos$combustivel, combustivel)
+  if (any(do_combustivel)) candidatos[do_combustivel, ] else candidatos
 }
 
 # Só é "não encontrada" quando alguma fonte respondeu dizendo isso; site que recusou não respondeu nada.
@@ -249,7 +294,7 @@ anos_modelo_possiveis = function(veiculo) {
   integer()
 }
 
-tipo_do_veiculo = function(veiculo) {
+tipo_do_veiculo = function(veiculo, catalogo) {
   tipo = tipo_pelo_segmento(veiculo$segmento)
   if (!is.na(tipo)) {
     return(list(tipo = tipo, avisos = character()))
@@ -260,7 +305,7 @@ tipo_do_veiculo = function(veiculo) {
     return(list(tipo = NA_character_, avisos = aviso))
   }
 
-  pelo_catalogo = tipo_pelo_catalogo(veiculo$marca, veiculo$modelo)
+  pelo_catalogo = tipo_pelo_catalogo(catalogo, veiculo$marca, veiculo$modelo)
   if (is.na(pelo_catalogo$tipo)) {
     aviso = paste0(
       "A fonte n\u00e3o disse se \u00e9 carro, moto ou caminh\u00e3o, e a marca e o modelo n\u00e3o aparecem ",
@@ -275,15 +320,15 @@ tipo_do_veiculo = function(veiculo) {
   list(tipo = pelo_catalogo$tipo, avisos = aviso)
 }
 
-tipo_pelo_catalogo = function(marca, modelo) {
+tipo_pelo_catalogo = function(catalogo, marca, modelo) {
   melhor_tipo = NA_character_
   melhor_nota = 0
   for (tipo in names(TIPO_NA_API)) {
-    codigo = codigo_da_marca(tipo, marca)
+    codigo = codigo_da_marca(catalogo, tipo, marca)
     if (is.na(codigo)) {
       next
     }
-    modelos = fipe_modelos(tipo, codigo)
+    modelos = modelos_do_catalogo(catalogo, tipo, codigo)
     nota = if (nrow(modelos) == 0) 0 else max(semelhanca(modelo, modelos$nome))
     if (nota > melhor_nota) {
       melhor_tipo = tipo
@@ -296,7 +341,7 @@ tipo_pelo_catalogo = function(marca, modelo) {
   list(tipo = melhor_tipo, nota = melhor_nota)
 }
 
-candidatos_da_fonte = function(consulta, tipo, anos_modelo, conferir) {
+candidatos_da_fonte = function(consulta, tipo, anos_modelo, conferir, catalogo) {
   veiculo = consulta$veiculo
   avisos = character()
   confianca_da_fonte = if (nrow(consulta$fipe) == 1 && length(anos_modelo) == 1) "alta" else "media"
@@ -320,7 +365,9 @@ candidatos_da_fonte = function(consulta, tipo, anos_modelo, conferir) {
         conferido_no_catalogo = FALSE
       )
       if (conferir && !is.na(ano_modelo)) {
-        preco_no_catalogo = preco_no_catalogo(tipo, fipe_da_fonte$codigo_fipe, ano_modelo, veiculo$combustivel)
+        preco_no_catalogo = preco_do_codigo_no_catalogo(
+          catalogo, tipo, fipe_da_fonte$codigo_fipe, ano_modelo, veiculo$combustivel
+        )
         if (nrow(preco_no_catalogo) > 0) {
           candidato$preco = preco_no_catalogo$preco[1]
           candidato$referencia = preco_no_catalogo$referencia[1]
@@ -350,25 +397,8 @@ candidatos_da_fonte = function(consulta, tipo, anos_modelo, conferir) {
   list(candidatos = candidatos[ordem, ], avisos = avisos)
 }
 
-preco_no_catalogo = function(tipo, codigo_fipe, ano_modelo, combustivel) {
-  codigo_combustivel = codigo_do_combustivel(combustivel)
-  anos = fipe_anos(tipo, codigo_fipe)
-  anos_do_codigo = anos$codigo[sub("-.*$", "", anos$codigo) == as.character(ano_modelo)]
-  ano_com_combustivel = paste0(ano_modelo, "-", codigo_combustivel)
-  if (!is.na(codigo_combustivel) && ano_com_combustivel %in% anos_do_codigo) {
-    anos_do_codigo = ano_com_combustivel
-  }
-  for (codigo_do_ano in anos_do_codigo) {
-    precos = fipe_preco(tipo, codigo_fipe, codigo_do_ano)
-    if (nrow(precos) > 0) {
-      return(precos[1, ])
-    }
-  }
-  tabela_de_precos_vazia()
-}
-
-codigo_da_marca = function(tipo, marca) {
-  marcas = fipe_marcas(tipo)
+codigo_da_marca = function(catalogo, tipo, marca) {
+  marcas = marcas_do_catalogo(catalogo, tipo)
   if (nrow(marcas) == 0) {
     return(NA_character_)
   }
@@ -376,13 +406,4 @@ codigo_da_marca = function(tipo, marca) {
   # Empate: fica a primeira da lista, como no Python.
   melhor = which.max(notas)
   if (notas[melhor] >= SEMELHANCA_MINIMA_DA_MARCA) marcas$codigo[melhor] else NA_character_
-}
-
-codigos_de_ano_da_marca = function(tipo, codigo_da_marca, ano_modelo, combustivel) {
-  anos = fipe_anos_da_marca(tipo, codigo_da_marca)
-  do_ano = anos$codigo[sub("-.*$", "", anos$codigo) == as.character(ano_modelo)]
-  codigo_combustivel = codigo_do_combustivel(combustivel)
-  do_combustivel = do_ano[endsWith(do_ano, paste0("-", codigo_combustivel))]
-  # Combustível que não bate com nenhum ano da marca: melhor procurar em todos do que em nenhum.
-  if (length(do_combustivel) > 0) do_combustivel else do_ano
 }

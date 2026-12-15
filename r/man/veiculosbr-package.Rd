@@ -19,6 +19,7 @@ direto na fonte.} Cada informação vem de um lugar:\tabular{lll}{
    Faixa de letras de cada estado (\code{\link[=placa_uf]{placa_uf()}}) \tab Wikipédia em inglês, "Vehicle registration plates of Brazil", que cita o Sinesp/Senatran \tab coletada em 26/10/2026, vem dentro do pacote \cr
    Regras de placa e de RENAVAM \tab as regras públicas de formato (Resolução Contran 780/2019; módulo 11 do RENAVAM) \tab escritas no código \cr
    Tabela FIPE (\code{\link[=fipe_preco]{fipe_preco()}} e afins) \tab API pública do Parallelum (\url{https://fipe.parallelum.com.br}), que repete a tabela de \url{https://veiculos.fipe.org.br} \tab consultada na hora \cr
+   Preço FIPE na busca pela placa e pelo nome, só quando pedida (\code{catalogos = "tabelafipe"}) \tab API pública do tabelafipe.info (\url{https://tabelafipe.info/api-tabela-fipe}), um site independente que repete a tabela FIPE \tab consultada na hora \cr
    Veículo pela placa (\code{\link[=fipe_por_placa]{fipe_por_placa()}}) \tab página pública \url{https://www.tabelafipebrasil.com/placa/}; e, só quando pedida, a busca por placa do Parallelum \tab consultada na hora \cr
 }
 
@@ -36,7 +37,8 @@ novo na mesma sessão do R não volta à internet.
 
 O pacote se identifica (\verb{veiculosbr/<versão>} e o endereço do repositório),
 espera entre duas consultas ao mesmo site (3 segundos no tabelafipebrasil;
-1,5 no Parallelum, que aceita até 50 por minuto) e, quando um site recusa
+1,5 no Parallelum, que aceita até 50 por minuto, e no tabelafipe.info, que
+aceita até 60) e, quando um site recusa
 (limite de consultas), fica 10 minutos sem consultá-lo. O catálogo FIPE do
 Parallelum dá 500 consultas por dia sem token.
 }

@@ -11,7 +11,8 @@ fipe_por_placa(
   placa,
   fontes = "tabelafipebrasil",
   conferir = TRUE,
-  maximo_candidatos = MAXIMO_DE_CANDIDATOS
+  maximo_candidatos = MAXIMO_DE_CANDIDATOS,
+  catalogos = "parallelum"
 )
 }
 \arguments{
@@ -23,6 +24,11 @@ fipe_por_placa(
 
 \item{maximo_candidatos}{Quantos candidatos, no máximo, a busca por
 semelhança devolve.}
+
+\item{catalogos}{O catálogo FIPE dos preços, na ordem: \code{"parallelum"}
+(padrão) e/ou \code{"tabelafipe"}, a API pública do tabelafipe.info (um site
+independente, sem cadastro). O segundo só entra se o primeiro falhar, por
+exemplo quando a cota do dia acaba: \code{c("parallelum", "tabelafipe")}.}
 }
 \value{
 Uma lista com \code{placa}, \code{veiculo} (\code{data.frame} de uma linha ou

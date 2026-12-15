@@ -7,14 +7,20 @@
 SEGUNDOS_ENTRE_CONSULTAS_AO_MESMO_SITE = c(
   "www.tabelafipebrasil.com" = 3,
   # O Parallelum aceita 50 consultas por minuto (cabeçalho x-throttle-limit); 1,5 s deixa em 40.
-  "fipe.parallelum.com.br" = 1.5
+  "fipe.parallelum.com.br" = 1.5,
+  # O tabelafipe.info aceita 60 por minuto.
+  "api.tabelafipe.info" = 1.5
 )
 SEGUNDOS_DE_ESPERA_DA_RESPOSTA = 30
 TENTATIVAS = 2
 SEGUNDOS_ANTES_DE_TENTAR_DE_NOVO = 2
 # Site que disse "chega" (HTTP 429 ou 403) fica sem consulta por este tempo.
 SEGUNDOS_DE_PAUSA_DEPOIS_DE_RECUSA = 600
-APELIDO_DO_SITE = c("fipe.parallelum.com.br" = "parallelum", "www.tabelafipebrasil.com" = "tabelafipebrasil")
+APELIDO_DO_SITE = c(
+  "fipe.parallelum.com.br" = "parallelum",
+  "www.tabelafipebrasil.com" = "tabelafipebrasil",
+  "api.tabelafipe.info" = "fipeinfo"
+)
 
 estado_da_rede = new.env(parent = emptyenv())
 estado_da_rede$respostas_desta_sessao = list()
@@ -42,7 +48,7 @@ nome_do_arquivo_gravado = function(endereco) {
   if (site %in% names(APELIDO_DO_SITE)) {
     site = unname(APELIDO_DO_SITE[site])
   }
-  caminho = sub("^api/v2/", "", caminho)
+  caminho = sub("^api/v[0-9]+/", "", caminho)
   gsub("[^A-Za-z0-9.-]", "_", paste0(site, "/", caminho))
 }
 

@@ -20,18 +20,16 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 
-from .fipe import (
-    TIPO_NA_API,
-    PrecoFipe,
-    codigo_do_combustivel,
-    fipe_anos,
-    fipe_anos_da_marca,
-    fipe_marcas,
-    fipe_modelos,
-    fipe_modelos_do_ano,
-    fipe_preco,
-    fipe_preco_do_modelo,
+from .catalogos import (
+    CATALOGOS_PADRAO,
+    marcas_do_catalogo,
+    modelos_do_ano_no_catalogo,
+    modelos_do_catalogo,
+    preco_do_codigo_no_catalogo,
+    preco_do_modelo_no_catalogo,
+    validar_catalogos,
 )
+from .fipe import TIPO_NA_API, codigo_do_combustivel
 from .fontes_placa import (
     FONTES_PADRAO,
     TEXTO_PAGINA_NAO_LIDA,
@@ -52,7 +50,12 @@ SEMELHANCA_MINIMA_DA_MARCA = 0.6
 SEMELHANCA_MINIMA_DO_MODELO = 0.3
 DISTANCIA_MAXIMA_ATE_O_MELHOR = 0.15
 MAXIMO_DE_CANDIDATOS = 10
-ORIGEM_BUSCA_NO_CATALOGO = "busca por semelhança no catálogo FIPE"
+ORIGEM_BUSCA_NO_CATALOGO = {
+    "parallelum": "busca por semelhança no catálogo FIPE",
+    "tabelafipe": "busca por semelhança no catálogo FIPE (dados via tabelafipe.info)",
+}
+AVISO_TABELAFIPE = ("Preços do catálogo: dados via tabelafipe.info (Tabela FIPE), um site independente, "
+                    "sem ligação com a FIPE.")
 # Na FIPE, estes podem estar em carros (Hilux) ou em caminhões (Daily): quem decide é o catálogo.
 SEGMENTOS_QUE_NAO_DIZEM_O_TIPO = ("CAMINHONETE", "CAMIONETA", "UTILITARIO")
 
@@ -84,7 +87,10 @@ class ResultadoFipePorPlaca:
 
 
 def fipe_por_placa(placa, fontes=FONTES_PADRAO, conferir: bool = True,
-                   maximo_candidatos: int = MAXIMO_DE_CANDIDATOS) -> ResultadoFipePorPlaca:
+                   maximo_candidatos: int = MAXIMO_DE_CANDIDATOS,
+                   catalogos=CATALOGOS_PADRAO) -> ResultadoFipePorPlaca:
+    """catalogos: "parallelum" e/ou "tabelafipe", na ordem; o segundo só entra se o primeiro falhar."""
+    catalogos = validar_catalogos(catalogos)
     consulta = placa_consultar(placa, fontes)
     resultado = ResultadoFipePorPlaca(placa=placa_limpar(placa), veiculo=consulta.veiculo,
                                       avisos=list(consulta.avisos), falhas=list(consulta.falhas))
@@ -100,25 +106,42 @@ def fipe_por_placa(placa, fontes=FONTES_PADRAO, conferir: bool = True,
         resultado.avisos.append(f"A fonte não informou o ano-modelo: procurado em {anos_modelo[0]} e "
                                 f"{anos_modelo[1]}, os dois possíveis para o ano de fabricação.")
 
-    try:
-        tipo = _tipo_do_veiculo(veiculo, resultado)
-        if tipo is None:
-            return resultado
-        if consulta.fipe:
-            resultado.candidatos = _candidatos_da_fonte(consulta, tipo, anos_modelo, conferir, resultado)
-        else:
-            for ano_modelo in anos_modelo:
-                resultado.candidatos += fipe_candidatos(tipo, veiculo.marca, veiculo.modelo, ano_modelo,
-                                                        veiculo.combustivel, maximo_candidatos)
-            if not resultado.candidatos:
-                resultado.avisos.append("Nenhum modelo parecido na tabela FIPE para esta marca e ano.")
-    except ErroDeConsulta as erro:
-        resultado.falhas.append(f"catálogo FIPE: {erro}")
+    for catalogo in catalogos:
+        try:
+            candidatos, avisos = _procurar_no_catalogo(consulta, anos_modelo, conferir, maximo_candidatos, catalogo)
+        except ErroDeConsulta as erro:
+            resultado.falhas.append(f"catálogo FIPE: {erro}")
+            continue
+        resultado.candidatos = candidatos
+        resultado.avisos += avisos
+        break
 
     if len(resultado.candidatos) > 1:
         resultado.avisos.append(f"{len(resultado.candidatos)} preços da FIPE podem ser deste veículo: "
                                 "todos estão na lista.")
     return resultado
+
+
+def _procurar_no_catalogo(consulta, anos_modelo, conferir, maximo_candidatos,
+                          catalogo) -> tuple[list[CandidatoFipe], list[str]]:
+    veiculo = consulta.veiculo
+    avisos = []
+    tipo = _tipo_do_veiculo(veiculo, catalogo, avisos)
+    if tipo is None:
+        return [], avisos
+    if consulta.fipe:
+        candidatos = _candidatos_da_fonte(consulta, tipo, anos_modelo, conferir, catalogo, avisos)
+    else:
+        candidatos = []
+        for ano_modelo in anos_modelo:
+            candidatos += _candidatos_do_catalogo(catalogo, tipo, veiculo.marca, veiculo.modelo, ano_modelo,
+                                                  veiculo.combustivel, maximo_candidatos,
+                                                  SEMELHANCA_MINIMA_DO_MODELO)
+        if not candidatos:
+            avisos.append("Nenhum modelo parecido na tabela FIPE para esta marca e ano.")
+    if catalogo == "tabelafipe" and any(candidato.referencia for candidato in candidatos):
+        avisos.append(AVISO_TABELAFIPE)
+    return candidatos, avisos
 
 
 def _aviso_sem_veiculo(falhas: list[str]) -> str:
@@ -134,20 +157,36 @@ def _aviso_sem_veiculo(falhas: list[str]) -> str:
 
 def fipe_candidatos(tipo: str, marca, modelo, ano_modelo: int | None, combustivel=None,
                     maximo_candidatos: int = MAXIMO_DE_CANDIDATOS,
-                    semelhanca_minima: float = SEMELHANCA_MINIMA_DO_MODELO) -> list[CandidatoFipe]:
-    """Os modelos do catálogo FIPE parecidos com marca + modelo, no ano-modelo pedido."""
+                    semelhanca_minima: float = SEMELHANCA_MINIMA_DO_MODELO,
+                    catalogos=CATALOGOS_PADRAO) -> list[CandidatoFipe]:
+    """Os modelos do catálogo FIPE parecidos com marca + modelo, no ano-modelo pedido.
+
+    catalogos: "parallelum" e/ou "tabelafipe", na ordem; o segundo só entra se o primeiro falhar.
+    """
+    catalogos = validar_catalogos(catalogos)
+    for catalogo in catalogos:
+        try:
+            return _candidatos_do_catalogo(catalogo, tipo, marca, modelo, ano_modelo, combustivel,
+                                           maximo_candidatos, semelhanca_minima)
+        except ErroDeConsulta:
+            if catalogo == catalogos[-1]:
+                raise
+    return []
+
+
+def _candidatos_do_catalogo(catalogo, tipo, marca, modelo, ano_modelo, combustivel,
+                            maximo_candidatos, semelhanca_minima) -> list[CandidatoFipe]:
     if ano_modelo is None:
         return []
-    codigo_da_marca = _codigo_da_marca(tipo, marca)
+    codigo_da_marca = _codigo_da_marca(catalogo, tipo, marca)
     if codigo_da_marca is None:
         return []
 
     parecidos = []
-    for codigo_do_ano in _codigos_de_ano_da_marca(tipo, codigo_da_marca, ano_modelo, combustivel):
-        for modelo_fipe in fipe_modelos_do_ano(tipo, codigo_da_marca, codigo_do_ano):
-            nota = semelhanca(modelo, modelo_fipe.nome)
-            if nota >= semelhanca_minima:
-                parecidos.append((nota, modelo_fipe, codigo_do_ano))
+    for modelo_fipe in modelos_do_ano_no_catalogo(catalogo, tipo, codigo_da_marca, ano_modelo, combustivel):
+        nota = semelhanca(modelo, modelo_fipe.nome)
+        if nota >= semelhanca_minima:
+            parecidos.append((nota, modelo_fipe))
     parecidos.sort(key=lambda parecido: (-parecido[0], parecido[1].nome))
     if parecidos:
         nota_do_melhor = parecidos[0][0]
@@ -155,17 +194,25 @@ def fipe_candidatos(tipo: str, marca, modelo, ano_modelo: int | None, combustive
                      if parecido[0] >= nota_do_melhor - DISTANCIA_MAXIMA_ATE_O_MELHOR]
 
     candidatos = []
-    for nota, modelo_fipe, codigo_do_ano in parecidos[:maximo_candidatos]:
-        preco = fipe_preco_do_modelo(tipo, codigo_da_marca, modelo_fipe.codigo, codigo_do_ano)
+    for nota, modelo_fipe in parecidos[:maximo_candidatos]:
+        preco = preco_do_modelo_no_catalogo(catalogo, tipo, codigo_da_marca, modelo_fipe, combustivel)
         if preco is None:
             continue
         candidatos.append(CandidatoFipe(
             codigo_fipe=preco.codigo_fipe, modelo_fipe=preco.modelo, ano_modelo=preco.ano_modelo,
             combustivel=preco.combustivel, preco=preco.preco, referencia=preco.referencia,
-            semelhanca=nota, confianca="baixa", origem=ORIGEM_BUSCA_NO_CATALOGO,
+            semelhanca=nota, confianca="baixa", origem=ORIGEM_BUSCA_NO_CATALOGO[catalogo],
             conferido_no_catalogo=None,
         ))
-    return candidatos
+    return _so_do_combustivel(candidatos, combustivel)
+
+
+def _so_do_combustivel(candidatos: list[CandidatoFipe], combustivel) -> list[CandidatoFipe]:
+    # O Parallelum já separa os modelos pelo combustível; o tabelafipe.info só diz o combustível junto do preço.
+    codigo_combustivel = codigo_do_combustivel(combustivel)
+    do_combustivel = [candidato for candidato in candidatos
+                      if codigo_combustivel and codigo_do_combustivel(candidato.combustivel) == codigo_combustivel]
+    return do_combustivel or candidatos
 
 
 def _anos_modelo_possiveis(veiculo: Veiculo) -> list[int]:
@@ -176,33 +223,33 @@ def _anos_modelo_possiveis(veiculo: Veiculo) -> list[int]:
     return []
 
 
-def _tipo_do_veiculo(veiculo: Veiculo, resultado: ResultadoFipePorPlaca) -> str | None:
+def _tipo_do_veiculo(veiculo: Veiculo, catalogo: str, avisos: list[str]) -> str | None:
     tipo = tipo_pelo_segmento(veiculo.segmento)
     if tipo is not None:
         return tipo
     palavras_do_segmento = palavras_do_nome(veiculo.segmento)
     if palavras_do_segmento and palavras_do_segmento[0] not in SEGMENTOS_QUE_NAO_DIZEM_O_TIPO:
-        resultado.avisos.append(f"A tabela FIPE não cobre este tipo de veículo ({veiculo.segmento}).")
+        avisos.append(f"A tabela FIPE não cobre este tipo de veículo ({veiculo.segmento}).")
         return None
 
-    tipo, nota = _tipo_pelo_catalogo(veiculo.marca, veiculo.modelo)
+    tipo, nota = _tipo_pelo_catalogo(catalogo, veiculo.marca, veiculo.modelo)
     if tipo is None:
-        resultado.avisos.append("A fonte não disse se é carro, moto ou caminhão, e a marca e o modelo não aparecem "
-                                "na tabela FIPE de nenhum dos três.")
+        avisos.append("A fonte não disse se é carro, moto ou caminhão, e a marca e o modelo não aparecem "
+                      "na tabela FIPE de nenhum dos três.")
         return None
-    resultado.avisos.append("A fonte não disse se é carro, moto ou caminhão: pela marca e pelo modelo, parece "
-                            f"{tipo} (semelhança {nota}).")
+    avisos.append("A fonte não disse se é carro, moto ou caminhão: pela marca e pelo modelo, parece "
+                  f"{tipo} (semelhança {nota}).")
     return tipo
 
 
-def _tipo_pelo_catalogo(marca, modelo) -> tuple[str | None, float]:
+def _tipo_pelo_catalogo(catalogo, marca, modelo) -> tuple[str | None, float]:
     melhor_tipo, melhor_nota = None, 0.0
     for tipo in TIPO_NA_API:
-        codigo_da_marca = _codigo_da_marca(tipo, marca)
+        codigo_da_marca = _codigo_da_marca(catalogo, tipo, marca)
         if codigo_da_marca is None:
             continue
-        nota = max((semelhanca(modelo, modelo_fipe.nome) for modelo_fipe in fipe_modelos(tipo, codigo_da_marca)),
-                   default=0.0)
+        nota = max((semelhanca(modelo, modelo_fipe.nome)
+                    for modelo_fipe in modelos_do_catalogo(catalogo, tipo, codigo_da_marca)), default=0.0)
         if nota > melhor_nota:
             melhor_tipo, melhor_nota = tipo, nota
     if melhor_nota < SEMELHANCA_MINIMA_DO_MODELO:
@@ -210,7 +257,7 @@ def _tipo_pelo_catalogo(marca, modelo) -> tuple[str | None, float]:
     return melhor_tipo, melhor_nota
 
 
-def _candidatos_da_fonte(consulta, tipo, anos_modelo, conferir, resultado) -> list[CandidatoFipe]:
+def _candidatos_da_fonte(consulta, tipo, anos_modelo, conferir, catalogo, avisos) -> list[CandidatoFipe]:
     veiculo = consulta.veiculo
     confianca_da_fonte = "alta" if len(consulta.fipe) == 1 and len(anos_modelo) == 1 else "media"
     # Sem conferir, os dois anos possíveis dariam o mesmo preço da fonte duas vezes: fica um só.
@@ -225,16 +272,16 @@ def _candidatos_da_fonte(consulta, tipo, anos_modelo, conferir, resultado) -> li
                 confianca=confianca_da_fonte, origem=veiculo.fonte, conferido_no_catalogo=False,
             )
             if conferir and ano_modelo is not None:
-                preco_no_catalogo = _preco_no_catalogo(tipo, fipe_da_fonte.codigo_fipe, ano_modelo,
-                                                       veiculo.combustivel)
+                preco_no_catalogo = preco_do_codigo_no_catalogo(catalogo, tipo, fipe_da_fonte.codigo_fipe,
+                                                                ano_modelo, veiculo.combustivel)
                 if preco_no_catalogo is not None:
                     candidato.preco = preco_no_catalogo.preco
                     candidato.referencia = preco_no_catalogo.referencia
                     candidato.combustivel = preco_no_catalogo.combustivel
                     candidato.conferido_no_catalogo = True
                 elif len(anos_a_conferir) == 1:
-                    resultado.avisos.append(f"O código {fipe_da_fonte.codigo_fipe} não tem o ano-modelo "
-                                            f"{ano_modelo} no catálogo FIPE: o preço é o que a fonte mostrou.")
+                    avisos.append(f"O código {fipe_da_fonte.codigo_fipe} não tem o ano-modelo "
+                                  f"{ano_modelo} no catálogo FIPE: o preço é o que a fonte mostrou.")
                 else:
                     continue  # dos dois anos possíveis, este não existe para o código
             if not candidato.conferido_no_catalogo and candidato.confianca == "alta":
@@ -245,32 +292,10 @@ def _candidatos_da_fonte(consulta, tipo, anos_modelo, conferir, resultado) -> li
     return candidatos
 
 
-def _preco_no_catalogo(tipo, codigo_fipe, ano_modelo, combustivel) -> PrecoFipe | None:
-    codigo_combustivel = codigo_do_combustivel(combustivel)
-    anos_do_codigo = [item.codigo for item in fipe_anos(tipo, codigo_fipe)
-                      if item.codigo.split("-")[0] == str(ano_modelo)]
-    if codigo_combustivel and f"{ano_modelo}-{codigo_combustivel}" in anos_do_codigo:
-        anos_do_codigo = [f"{ano_modelo}-{codigo_combustivel}"]
-    for codigo_do_ano in anos_do_codigo:
-        precos = fipe_preco(tipo, codigo_fipe, codigo_do_ano)
-        if precos:
-            return precos[0]
-    return None
-
-
-def _codigo_da_marca(tipo, marca) -> str | None:
+def _codigo_da_marca(catalogo, tipo, marca) -> str | None:
     melhor_nota, melhor_codigo = 0.0, None
-    for marca_fipe in fipe_marcas(tipo):
+    for marca_fipe in marcas_do_catalogo(catalogo, tipo):
         nota = semelhanca(marca, marca_fipe.nome)
         if nota > melhor_nota:
             melhor_nota, melhor_codigo = nota, marca_fipe.codigo
     return melhor_codigo if melhor_nota >= SEMELHANCA_MINIMA_DA_MARCA else None
-
-
-def _codigos_de_ano_da_marca(tipo, codigo_da_marca, ano_modelo, combustivel) -> list[str]:
-    do_ano = [item.codigo for item in fipe_anos_da_marca(tipo, codigo_da_marca)
-              if item.codigo.split("-")[0] == str(ano_modelo)]
-    codigo_combustivel = codigo_do_combustivel(combustivel)
-    do_combustivel = [codigo for codigo in do_ano if codigo.endswith(f"-{codigo_combustivel}")]
-    # Combustível que não bate com nenhum ano da marca: melhor procurar em todos do que em nenhum.
-    return do_combustivel or do_ano

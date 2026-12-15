@@ -4,6 +4,7 @@ import pytest
 from conftest import ler_casos
 
 from veiculosbr import (
+    fipe_candidatos,
     fipe_por_placa,
     fipe_precos_da_marca,
     placa_formatar,
@@ -42,7 +43,8 @@ def test_semelhanca(caso):
 
 @pytest.mark.parametrize("caso", ler_casos("fipe_por_placa.json"), ids=lambda caso: caso["descricao"])
 def test_fipe_por_placa(caso):
-    resultado = fipe_por_placa(caso["placa"], fontes=caso["fontes"], conferir=caso["conferir"])
+    resultado = fipe_por_placa(caso["placa"], fontes=caso["fontes"], conferir=caso["conferir"],
+                               catalogos=caso.get("catalogos", "parallelum"))
 
     assert (resultado.veiculo is not None) == caso["encontrou"]
     if caso["encontrou"]:
@@ -60,6 +62,16 @@ def test_fipe_por_placa(caso):
     todas_as_falhas = " | ".join(resultado.falhas)
     for trecho in caso.get("falha_contem", []):
         assert trecho in todas_as_falhas
+
+
+@pytest.mark.parametrize("caso", ler_casos("fipe_candidatos.json"), ids=lambda caso: caso["descricao"])
+def test_fipe_candidatos(caso):
+    candidatos = fipe_candidatos(caso["tipo"], caso["marca"], caso["modelo"], caso["ano_modelo"],
+                                 caso["combustivel"], catalogos=caso["catalogos"])
+    obtidos = [{campo: getattr(candidato, campo) for campo in esperado}
+               for candidato, esperado in zip(candidatos, caso["candidatos"])]
+    assert len(candidatos) == len(caso["candidatos"])
+    assert obtidos == caso["candidatos"]
 
 
 @pytest.mark.parametrize("caso", ler_casos("fipe_precos_da_marca.json"), ids=lambda caso: caso["descricao"])

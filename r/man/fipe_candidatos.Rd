@@ -4,7 +4,9 @@
 \alias{fipe_candidatos}
 \title{Modelos da FIPE parecidos com marca e modelo}
 \source{
-A API pública do Parallelum (\url{https://fipe.parallelum.com.br}).
+A API pública do Parallelum (\url{https://fipe.parallelum.com.br}) e, só
+quando pedida, a do tabelafipe.info
+(\url{https://tabelafipe.info/api-tabela-fipe}).
 }
 \usage{
 fipe_candidatos(
@@ -14,7 +16,8 @@ fipe_candidatos(
   ano_modelo,
   combustivel = NA,
   maximo_candidatos = MAXIMO_DE_CANDIDATOS,
-  semelhanca_minima = SEMELHANCA_MINIMA_DO_MODELO
+  semelhanca_minima = SEMELHANCA_MINIMA_DO_MODELO,
+  catalogos = "parallelum"
 )
 }
 \arguments{
@@ -29,6 +32,9 @@ fipe_candidatos(
 \item{maximo_candidatos}{Quantos candidatos, no máximo.}
 
 \item{semelhanca_minima}{A nota mínima de semelhança (de 0 a 1).}
+
+\item{catalogos}{\code{"parallelum"} (padrão) e/ou \code{"tabelafipe"}, na ordem. O
+segundo só entra se o primeiro falhar.}
 }
 \value{
 Um \code{data.frame} com as colunas de candidatos de \code{\link[=fipe_por_placa]{fipe_por_placa()}}.
@@ -42,5 +48,6 @@ preço de cada um. Todos com \code{confianca = "baixa"}.
 \examples{
 \dontrun{
 fipe_candidatos("motos", "HONDA", "CG 150 JOB", 2005, "Gasolina")
+fipe_candidatos("motos", "HONDA", "CG 150 JOB", 2005, "Gasolina", catalogos = "tabelafipe")
 }
 }
