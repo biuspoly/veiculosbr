@@ -5,6 +5,8 @@ PESO_DA_COBERTURA = 0.8
 PESO_DA_SOBREPOSICAO = 0.2
 PARECENCA_MINIMA_ENTRE_PALAVRAS = 0.75
 NOTA_DE_ABREVIACAO = 0.9
+# O cadastro gruda a tração nas letras vizinhas ("6X4T", "A6X2", "CD4X4"); a FIPE escreve "6x4" solto.
+TRACAO_GRUDADA = "(?<![0-9])(4|6|8|10)X(2|4|6|8)(?![0-9])"
 LETRAS_COM_ACENTO = "\u00e1\u00e0\u00e2\u00e3\u00e4\u00e9\u00e8\u00ea\u00eb\u00ed\u00ec\u00ee\u00ef\u00f3\u00f2\u00f4\u00f5\u00f6\u00fa\u00f9\u00fb\u00fc\u00e7\u00f1\u00c1\u00c0\u00c2\u00c3\u00c4\u00c9\u00c8\u00ca\u00cb\u00cd\u00cc\u00ce\u00cf\u00d3\u00d2\u00d4\u00d5\u00d6\u00da\u00d9\u00db\u00dc\u00c7\u00d1"
 LETRAS_SEM_ACENTO = "aaaaaeeeeiiiiooooouuuucnAAAAAEEEEIIIIOOOOOUUUUCN"
 
@@ -13,7 +15,8 @@ palavras_do_nome = function(nome) {
     return(character())
   }
   sem_acento = chartr(LETRAS_COM_ACENTO, LETRAS_SEM_ACENTO, enc2utf8(as.character(nome)))
-  so_letras_e_numeros = trimws(gsub("[^A-Z0-9]+", " ", toupper(sem_acento)))
+  com_tracao_solta = gsub(TRACAO_GRUDADA, " \\1X\\2 ", toupper(sem_acento), perl = TRUE)
+  so_letras_e_numeros = trimws(gsub("[^A-Z0-9]+", " ", com_tracao_solta))
   if (so_letras_e_numeros == "") character() else strsplit(so_letras_e_numeros, " ", fixed = TRUE)[[1]]
 }
 

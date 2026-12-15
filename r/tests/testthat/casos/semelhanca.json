@@ -10,6 +10,11 @@
   {"placa": "AMAROK",            "fipe": "AMAROK CD2.0 16V/S CD2.0 16V TDI 4x2 Die", "semelhanca": 0.825},
   {"placa": "CONSTEL",           "fipe": "17-260 E Constel. 4x2 2p (diesel) (E5)",  "semelhanca": 0.825},
   {"placa": "CONSTELATION",      "fipe": "15-190 E Constellation 2p (diesel)(E5)",  "semelhanca": 0.738},
+  {"placa": "FH 540 6X4T",       "fipe": "FH-540 6x4 2p (diesel) (E5)",             "semelhanca": 0.686},
+  {"placa": "FH 540 6X4T",       "fipe": "FH-540 4x2 2p (diesel) (E5)",             "semelhanca": 0.45},
+  {"placa": "R 450 A6X2",        "fipe": "R-450 A 6x2 2p (diesel)(E5)",             "semelhanca": 0.914},
+  {"placa": "R 450 A6X2",        "fipe": "R-450 A 4x2 2p (diesel)(E5)",             "semelhanca": 0.675},
+  {"placa": "HILUX CD4X4 SRV",   "fipe": "Hilux CD SRV D4-D 4x4 3.0 TDI Diesel Aut", "semelhanca": 0.873},
   {"placa": "KRONE",             "fipe": "VOLKSWAGEN",                              "semelhanca": 0.0},
   {"placa": "",                  "fipe": "HONDA",                                   "semelhanca": 0.0},
   {"placa": null,                "fipe": "HONDA",                                   "semelhanca": 0.0}

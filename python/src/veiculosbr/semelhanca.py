@@ -17,12 +17,15 @@ PESO_DA_COBERTURA = 0.8
 PESO_DA_SOBREPOSICAO = 0.2
 PARECENCA_MINIMA_ENTRE_PALAVRAS = 0.75
 NOTA_DE_ABREVIACAO = 0.9
+# O cadastro gruda a tração nas letras vizinhas ("6X4T", "A6X2", "CD4X4"); a FIPE escreve "6x4" solto.
+TRACAO_GRUDADA = re.compile(r"(?<![0-9])(4|6|8|10)X(2|4|6|8)(?![0-9])")
 
 
 def palavras_do_nome(nome) -> list[str]:
     sem_acento = unicodedata.normalize("NFKD", str(nome or ""))
     sem_acento = "".join(letra for letra in sem_acento if not unicodedata.combining(letra))
-    return re.sub(r"[^A-Z0-9]+", " ", sem_acento.upper()).split()
+    com_tracao_solta = TRACAO_GRUDADA.sub(r" \1X\2 ", sem_acento.upper())
+    return re.sub(r"[^A-Z0-9]+", " ", com_tracao_solta).split()
 
 
 def distancia_de_edicao(primeira: str, segunda: str) -> int:
