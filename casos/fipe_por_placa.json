@@ -45,6 +45,36 @@
    "candidatos": [],
    "aviso_contem": ["Placa não encontrada nas fontes que responderam"]},
 
+  {"descricao": "a marcação de dezembro de 2026: rótulo em th, preço em lista, Tipo Veiculo no lugar de Segmento",
+   "placa": "ZZH1A23", "fontes": ["tabelafipebrasil"], "conferir": true,
+   "encontrou": true, "marca": "Honda", "ano_modelo_do_veiculo": 2003,
+   "candidatos": [
+     {"codigo_fipe": "811019-0", "ano_modelo": 2003, "preco": 7191.0, "confianca": "alta",
+      "conferido_no_catalogo": true, "referencia": "outubro de 2026"}],
+   "aviso_contem": ["pode estar errada"]},
+
+  {"descricao": "a ficha sumiu da página: o veículo sai da frase de resumo da placa",
+   "placa": "ZZJ2B34", "fontes": ["tabelafipebrasil"], "conferir": false,
+   "encontrou": true, "marca": "Honda", "ano_modelo_do_veiculo": null,
+   "candidatos": [
+     {"codigo_fipe": "811019-0", "ano_modelo": null, "preco": 7191.0, "confianca": "media",
+      "conferido_no_catalogo": false, "referencia": null}],
+   "aviso_contem": ["saíram da frase de resumo"]},
+
+  {"descricao": "a página abriu e não deu para ler: não é 'não encontrada'",
+   "placa": "ZZK3C45", "fontes": ["tabelafipebrasil"], "conferir": true,
+   "encontrou": false, "marca": null, "ano_modelo_do_veiculo": null,
+   "candidatos": [],
+   "aviso_contem": ["não conseguiu ler a página"], "falha_contem": ["o site pode ter mudado"]},
+
+  {"descricao": "Utilitário pode ser carro ou caminhão na FIPE: o catálogo decide",
+   "placa": "ZZL4D56", "fontes": ["tabelafipebrasil"], "conferir": true,
+   "encontrou": true, "marca": "Volkswagen", "ano_modelo_do_veiculo": 2018,
+   "candidatos": [
+     {"codigo_fipe": "515134-1", "ano_modelo": 2018, "preco": 257276.0, "confianca": "alta",
+      "conferido_no_catalogo": true, "referencia": "outubro de 2026"}],
+   "aviso_contem": ["parece caminhoes"]},
+
   {"descricao": "a fonte não responde (o site recusou): não é 'não encontrada'",
    "placa": "ZZG7H89", "fontes": ["tabelafipebrasil"], "conferir": true,
    "encontrou": false, "marca": null, "ano_modelo_do_veiculo": null,

@@ -6,7 +6,11 @@ ENDERECO_PARALLELUM_PLACA = "https://fipe.parallelum.com.br/api/v2/plates/"
 FONTE_TABELAFIPEBRASIL = "tabelafipebrasil.com (p\u00e1gina p\u00fablica de placa)"
 FONTE_PARALLELUM_PLACA = "Parallelum, busca por placa (fipe.parallelum.com.br)"
 TEXTO_PLACA_NAO_ENCONTRADA = "placa n\u00e3o encontrada"
-TIPO_PELO_SEGMENTO = c(AUTO = "carros", MOTO = "motos", CAMINHAO = "caminhoes")
+TEXTO_PAGINA_NAO_LIDA = "a p\u00e1gina abriu, mas o pacote n\u00e3o conseguiu ler o ve\u00edculo: o site pode ter mudado"
+AVISO_FICHA_PELO_RESUMO = paste0(
+  "A ficha do ve\u00edculo n\u00e3o foi achada na p\u00e1gina: marca, modelo e ano sa\u00edram da frase de ",
+  "resumo, ent\u00e3o confira com mais cuidado."
+)
 FONTES_DE_PLACA = c("tabelafipebrasil", "parallelum")
 
 # Tenta as fontes na ordem e para na primeira que achar a placa. Devolve
@@ -45,14 +49,6 @@ placa_consultar = function(placa, fontes = "tabelafipebrasil") {
   list(veiculo = NULL, fipe = fipe_da_fonte_vazio(), avisos = avisos, falhas = falhas)
 }
 
-tipo_pelo_segmento = function(segmento) {
-  palavras = palavras_do_nome(segmento)
-  if (length(palavras) == 0 || !(palavras[1] %in% names(TIPO_PELO_SEGMENTO))) {
-    return(NA_character_)
-  }
-  unname(TIPO_PELO_SEGMENTO[palavras[1]])
-}
-
 consultar_tabelafipebrasil = function(placa) {
   placa = placa_limpar(placa)
   resposta = baixar(paste0(ENDERECO_TABELAFIPEBRASIL, placa))
@@ -62,51 +58,41 @@ consultar_tabelafipebrasil = function(placa) {
   ler_pagina_tabelafipebrasil(placa, resposta$texto)
 }
 
+# NULL quando a página diz que não achou a placa. Página que abriu e não deu para ler é erro de
+# consulta: o site mudou, e isso não é o mesmo que a placa não existir.
 ler_pagina_tabelafipebrasil = function(placa, html) {
   pagina = rvest::read_html(html)
-
-  campos = list()
-  for (linha in rvest::html_elements(pagina, "table.fipeTablePriceDetail tr")) {
-    celulas = rvest::html_elements(linha, "td")
-    if (length(celulas) == 2) {
-      rotulo = paste(palavras_do_nome(rvest::html_text2(celulas[[1]])), collapse = " ")
-      campos[[rotulo]] = trimws(rvest::html_text2(celulas[[2]]))
-    }
-  }
+  textos = textos_da_pagina(pagina)
+  avisos = character()
+  campos = ler_ficha(textos)
   if (length(campos) == 0) {
-    return(NULL) # a página não achou a placa
+    resumos = rvest::html_attr(rvest::html_elements(pagina, "meta[content]"), "content")
+    campos = ler_resumo_da_placa(placa, c(resumos, textos))
+    avisos = AVISO_FICHA_PELO_RESUMO
+  }
+  if (length(campos) == 0 && pagina_diz_que_nao_achou(textos)) {
+    return(NULL)
+  }
+  if (length(campos) == 0 || !pagina_cita_a_placa(placa, html)) {
+    stop(erro_de_consulta(TEXTO_PAGINA_NAO_LIDA))
   }
 
   veiculo = montar_veiculo(
     placa = placa,
     fonte = FONTE_TABELAFIPEBRASIL,
-    marca = campos[["MARCA"]],
-    modelo = campos[["MODELO"]],
-    ano_fabricacao = numero_inteiro(campos[["ANO"]]),
-    ano_modelo = numero_inteiro(campos[["ANO MODELO"]]),
-    cor = campos[["COR"]],
-    combustivel = campos[["COMBUSTIVEL"]],
-    municipio = campos[["MUNICIPIO"]],
-    uf = campos[["UF"]],
-    segmento = campos[["SEGMENTO"]],
-    final_do_chassi = final_do_chassi(campos[["CHASSI"]])
+    marca = campos[["marca"]],
+    modelo = campos[["modelo"]],
+    ano_fabricacao = ano_do_texto(campos[["ano_fabricacao"]]),
+    ano_modelo = ano_do_texto(campos[["ano_modelo"]]),
+    cor = campos[["cor"]],
+    combustivel = campos[["combustivel"]],
+    municipio = campos[["municipio"]],
+    uf = campos[["uf"]],
+    segmento = campos[["segmento"]],
+    final_do_chassi = final_do_chassi(campos[["chassi"]])
   )
-
-  codigos = character()
-  modelos = character()
-  precos = numeric()
-  for (linha in rvest::html_elements(pagina, "table.fipe-desktop tr")) {
-    celulas = rvest::html_elements(linha, "td")
-    classe_da_primeira = rvest::html_attr(celulas[1], "class")
-    if (length(celulas) != 3 || (!is.na(classe_da_primeira) && grepl("fipeList", classe_da_primeira))) {
-      next # a linha do cabeçalho
-    }
-    codigos = c(codigos, trimws(rvest::html_text2(celulas[[1]])))
-    modelos = c(modelos, trimws(rvest::html_text2(celulas[[2]])))
-    precos = c(precos, valor_em_reais(trimws(rvest::html_text2(celulas[[3]]))))
-  }
-  fipe = data.frame(codigo_fipe = codigos, modelo = modelos, preco = precos)
-  list(veiculo = veiculo, fipe = fipe, avisos = character(), falhas = character())
+  fipe = ler_codigos_fipe(textos, veiculo$marca, veiculo$modelo)
+  list(veiculo = veiculo, fipe = fipe, avisos = avisos, falhas = character())
 }
 
 consultar_parallelum = function(placa) {

@@ -12,6 +12,8 @@ SEMELHANCA_MINIMA_DO_MODELO = 0.3
 DISTANCIA_MAXIMA_ATE_O_MELHOR = 0.15
 MAXIMO_DE_CANDIDATOS = 10
 ORIGEM_BUSCA_NO_CATALOGO = "busca por semelhan\u00e7a no cat\u00e1logo FIPE"
+# Na FIPE, estes podem estar em carros (Hilux) ou em caminhões (Daily): quem decide é o catálogo.
+SEGMENTOS_QUE_NAO_DIZEM_O_TIPO = c("CAMINHONETE", "CAMIONETA", "UTILITARIO")
 
 #' Preço FIPE a partir da placa
 #'
@@ -32,7 +34,9 @@ ORIGEM_BUSCA_NO_CATALOGO = "busca por semelhan\u00e7a no cat\u00e1logo FIPE"
 #' - `"tabelafipebrasil"` (padrão): a página pública
 #'   `https://www.tabelafipebrasil.com/placa/<placa>`. O pacote espera 3
 #'   segundos entre consultas e, se o site recusar (limite de consultas), fica
-#'   10 minutos sem consultá-lo.
+#'   10 minutos sem consultá-lo. A página é lida pelas palavras ("Marca",
+#'   "Modelo", o código FIPE), não pela marcação. Se ela abrir e não der para ler,
+#'   o aviso diz isso, em vez de "placa não encontrada".
 #' - `"parallelum"` (só quando pedida): a busca por placa da API do Parallelum,
 #'   em teste. A cota é de 5 consultas por mês sem token e 10 com o token
 #'   gratuito (`VEICULOSBR_FIPE_TOKEN`); o pacote avisa quantas sobraram.
@@ -215,6 +219,12 @@ aviso_sem_veiculo = function(falhas) {
   if (any(endsWith(falhas, TEXTO_PLACA_NAO_ENCONTRADA))) {
     return("Placa n\u00e3o encontrada nas fontes que responderam.")
   }
+  if (any(endsWith(falhas, TEXTO_PAGINA_NAO_LIDA))) {
+    return(paste0(
+      "A fonte respondeu, mas o pacote n\u00e3o conseguiu ler a p\u00e1gina (o site pode ter mudado): ",
+      "isso n\u00e3o quer dizer que a placa n\u00e3o exista. Procure uma vers\u00e3o nova do pacote."
+    ))
+  }
   paste0(
     "Nenhuma fonte respondeu agora, ent\u00e3o a placa nem chegou a ser consultada: ",
     "veja as falhas e tente mais tarde."
@@ -244,7 +254,8 @@ tipo_do_veiculo = function(veiculo) {
   if (!is.na(tipo)) {
     return(list(tipo = tipo, avisos = character()))
   }
-  if (length(palavras_do_nome(veiculo$segmento)) > 0) {
+  palavras_do_segmento = palavras_do_nome(veiculo$segmento)
+  if (length(palavras_do_segmento) > 0 && !(palavras_do_segmento[1] %in% SEGMENTOS_QUE_NAO_DIZEM_O_TIPO)) {
     aviso = paste0("A tabela FIPE n\u00e3o cobre este tipo de ve\u00edculo (", veiculo$segmento, ").")
     return(list(tipo = NA_character_, avisos = aviso))
   }
@@ -252,13 +263,13 @@ tipo_do_veiculo = function(veiculo) {
   pelo_catalogo = tipo_pelo_catalogo(veiculo$marca, veiculo$modelo)
   if (is.na(pelo_catalogo$tipo)) {
     aviso = paste0(
-      "A fonte n\u00e3o disse o tipo do ve\u00edculo, e a marca e o modelo n\u00e3o aparecem ",
-      "na tabela FIPE de carros, motos nem caminh\u00f5es."
+      "A fonte n\u00e3o disse se \u00e9 carro, moto ou caminh\u00e3o, e a marca e o modelo n\u00e3o aparecem ",
+      "na tabela FIPE de nenhum dos tr\u00eas."
     )
     return(list(tipo = NA_character_, avisos = aviso))
   }
   aviso = paste0(
-    "A fonte n\u00e3o disse o tipo do ve\u00edculo: pela marca e pelo modelo, parece ",
+    "A fonte n\u00e3o disse se \u00e9 carro, moto ou caminh\u00e3o: pela marca e pelo modelo, parece ",
     pelo_catalogo$tipo, " (semelhan\u00e7a ", pelo_catalogo$nota, ")."
   )
   list(tipo = pelo_catalogo$tipo, avisos = aviso)

@@ -52,7 +52,9 @@ As fontes do veículo pela placa, tentadas na ordem de \code{fontes}:
 \item \code{"tabelafipebrasil"} (padrão): a página pública
 \verb{https://www.tabelafipebrasil.com/placa/<placa>}. O pacote espera 3
 segundos entre consultas e, se o site recusar (limite de consultas), fica
-10 minutos sem consultá-lo.
+10 minutos sem consultá-lo. A página é lida pelas palavras ("Marca",
+"Modelo", o código FIPE), não pela marcação. Se ela abrir e não der para ler,
+o aviso diz isso, em vez de "placa não encontrada".
 \item \code{"parallelum"} (só quando pedida): a busca por placa da API do Parallelum,
 em teste. A cota é de 5 consultas por mês sem token e 10 com o token
 gratuito (\code{VEICULOSBR_FIPE_TOKEN}); o pacote avisa quantas sobraram.

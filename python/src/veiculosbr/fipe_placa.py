@@ -34,11 +34,12 @@ from .fipe import (
 )
 from .fontes_placa import (
     FONTES_PADRAO,
+    TEXTO_PAGINA_NAO_LIDA,
     TEXTO_PLACA_NAO_ENCONTRADA,
     Veiculo,
     placa_consultar,
-    tipo_pelo_segmento,
 )
+from .pagina_de_placa import tipo_pelo_segmento
 from .placa import placa_limpar
 from .rede import ErroDeConsulta
 from .semelhanca import palavras_do_nome, semelhanca
@@ -52,6 +53,8 @@ SEMELHANCA_MINIMA_DO_MODELO = 0.3
 DISTANCIA_MAXIMA_ATE_O_MELHOR = 0.15
 MAXIMO_DE_CANDIDATOS = 10
 ORIGEM_BUSCA_NO_CATALOGO = "busca por semelhança no catálogo FIPE"
+# Na FIPE, estes podem estar em carros (Hilux) ou em caminhões (Daily): quem decide é o catálogo.
+SEGMENTOS_QUE_NAO_DIZEM_O_TIPO = ("CAMINHONETE", "CAMIONETA", "UTILITARIO")
 
 
 @dataclass
@@ -122,6 +125,9 @@ def _aviso_sem_veiculo(falhas: list[str]) -> str:
     # Só é "não encontrada" quando alguma fonte respondeu dizendo isso; site que recusou não respondeu nada.
     if any(falha.endswith(TEXTO_PLACA_NAO_ENCONTRADA) for falha in falhas):
         return "Placa não encontrada nas fontes que responderam."
+    if any(falha.endswith(TEXTO_PAGINA_NAO_LIDA) for falha in falhas):
+        return ("A fonte respondeu, mas o pacote não conseguiu ler a página (o site pode ter mudado): "
+                "isso não quer dizer que a placa não exista. Procure uma versão nova do pacote.")
     return ("Nenhuma fonte respondeu agora, então a placa nem chegou a ser consultada: "
             "veja as falhas e tente mais tarde.")
 
@@ -174,16 +180,17 @@ def _tipo_do_veiculo(veiculo: Veiculo, resultado: ResultadoFipePorPlaca) -> str 
     tipo = tipo_pelo_segmento(veiculo.segmento)
     if tipo is not None:
         return tipo
-    if palavras_do_nome(veiculo.segmento):
+    palavras_do_segmento = palavras_do_nome(veiculo.segmento)
+    if palavras_do_segmento and palavras_do_segmento[0] not in SEGMENTOS_QUE_NAO_DIZEM_O_TIPO:
         resultado.avisos.append(f"A tabela FIPE não cobre este tipo de veículo ({veiculo.segmento}).")
         return None
 
     tipo, nota = _tipo_pelo_catalogo(veiculo.marca, veiculo.modelo)
     if tipo is None:
-        resultado.avisos.append("A fonte não disse o tipo do veículo, e a marca e o modelo não aparecem "
-                                "na tabela FIPE de carros, motos nem caminhões.")
+        resultado.avisos.append("A fonte não disse se é carro, moto ou caminhão, e a marca e o modelo não aparecem "
+                                "na tabela FIPE de nenhum dos três.")
         return None
-    resultado.avisos.append(f"A fonte não disse o tipo do veículo: pela marca e pelo modelo, parece "
+    resultado.avisos.append("A fonte não disse se é carro, moto ou caminhão: pela marca e pelo modelo, parece "
                             f"{tipo} (semelhança {nota}).")
     return tipo
 

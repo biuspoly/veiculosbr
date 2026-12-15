@@ -4,8 +4,7 @@
 ENDERECO_DA_API = "https://fipe.parallelum.com.br/api/v2"
 FONTE_DO_CATALOGO = "Tabela FIPE, pela API do Parallelum (fipe.parallelum.com.br)"
 TIPO_NA_API = c(carros = "cars", motos = "motorcycles", caminhoes = "trucks")
-# Na FIPE, carro flex aparece como Gasolina (código 1).
-CODIGO_DO_COMBUSTIVEL = c(GASOLINA = "1", FLEX = "1", ALCOOL = "2", ETANOL = "2", DIESEL = "3")
+CODIGO_DO_COMBUSTIVEL = c(GASOLINA = "1", ALCOOL = "2", ETANOL = "2", DIESEL = "3", FLEX = "5")
 
 #' Tabela FIPE pelo catálogo
 #'
@@ -133,12 +132,12 @@ valor_em_reais = function(texto) {
 }
 
 codigo_do_combustivel = function(combustivel) {
-  for (palavra in palavras_do_nome(combustivel)) {
-    if (palavra %in% names(CODIGO_DO_COMBUSTIVEL)) {
-      return(unname(CODIGO_DO_COMBUSTIVEL[palavra]))
-    }
+  palavras = intersect(palavras_do_nome(combustivel), names(CODIGO_DO_COMBUSTIVEL))
+  codigos = unname(CODIGO_DO_COMBUSTIVEL[palavras])
+  if (all(c("1", "2") %in% codigos)) {
+    return(unname(CODIGO_DO_COMBUSTIVEL["FLEX"])) # o cadastro da placa escreve "Alcool / Gasolina"
   }
-  NA_character_
+  if (length(codigos) == 0) NA_character_ else max(codigos)
 }
 
 tabela_de_precos_vazia = function() {

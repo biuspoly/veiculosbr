@@ -20,8 +20,7 @@ from .semelhanca import palavras_do_nome
 ENDERECO_DA_API = "https://fipe.parallelum.com.br/api/v2"
 FONTE_DO_CATALOGO = "Tabela FIPE, pela API do Parallelum (fipe.parallelum.com.br)"
 TIPO_NA_API = {"carros": "cars", "motos": "motorcycles", "caminhoes": "trucks"}
-# Na FIPE, carro flex aparece como Gasolina (código 1).
-CODIGO_DO_COMBUSTIVEL = {"gasolina": "1", "flex": "1", "alcool": "2", "etanol": "2", "diesel": "3"}
+CODIGO_DO_COMBUSTIVEL = {"gasolina": "1", "alcool": "2", "etanol": "2", "diesel": "3", "flex": "5"}
 ANO_DO_ZERO_KM = 32000  # convenção da FIPE para o preço do veículo novo
 
 
@@ -55,11 +54,10 @@ def valor_em_reais(texto) -> float | None:
 
 
 def codigo_do_combustivel(combustivel) -> str | None:
-    for palavra in palavras_do_nome(combustivel):
-        codigo = CODIGO_DO_COMBUSTIVEL.get(palavra.lower())
-        if codigo:
-            return codigo
-    return None
+    codigos = {CODIGO_DO_COMBUSTIVEL.get(palavra.lower()) for palavra in palavras_do_nome(combustivel)} - {None}
+    if {"1", "2"} <= codigos:
+        return CODIGO_DO_COMBUSTIVEL["flex"]  # o cadastro da placa escreve "Alcool / Gasolina"
+    return max(codigos, default=None)
 
 
 def fipe_referencias() -> list[ItemDoCatalogo]:

@@ -11,6 +11,9 @@ test_that("tipo pelo segmento", {
   expect_identical(tipo_pelo_segmento("Auto"), "carros")
   expect_identical(tipo_pelo_segmento("Moto"), "motos")
   expect_identical(tipo_pelo_segmento("Caminh\u00e3o"), "caminhoes")
+  expect_identical(tipo_pelo_segmento("Motocicleta"), "motos")
+  expect_identical(tipo_pelo_segmento("Autom\u00f3vel"), "carros")
+  expect_identical(tipo_pelo_segmento("Caminh\u00e3o Trator"), "caminhoes")
   expect_identical(tipo_pelo_segmento("Outros"), NA_character_)
   expect_identical(tipo_pelo_segmento(NA), NA_character_)
 })
@@ -30,8 +33,67 @@ test_that("resposta que n\u00e3o foi gravada vira erro de consulta", {
   expect_error(baixar("https://exemplo.invalido/nada"), class = "veiculosbr_resposta_nao_gravada")
 })
 
-test_that("p\u00e1gina sem a tabela n\u00e3o acha a placa", {
-  expect_null(ler_pagina_tabelafipebrasil("ZZE5F67", "<html><body>nada</body></html>"))
+test_that("c\u00f3digo do combust\u00edvel", {
+  expect_identical(codigo_do_combustivel("Gasolina"), "1")
+  expect_identical(codigo_do_combustivel("Alcool"), "2")
+  expect_identical(codigo_do_combustivel("Alcool / Gasolina"), "5")
+  expect_identical(codigo_do_combustivel("Flex"), "5")
+  expect_identical(codigo_do_combustivel("El\u00e9trico"), NA_character_)
+  expect_identical(codigo_do_combustivel(NA), NA_character_)
+})
+
+test_that("p\u00e1gina que diz que n\u00e3o achou e p\u00e1gina ileg\u00edvel", {
+  pagina = "<html><body><p>Placa ZZE5F67 n\u00e3o encontrada</p></body></html>"
+  expect_null(ler_pagina_tabelafipebrasil("ZZE5F67", pagina))
+  expect_error(
+    ler_pagina_tabelafipebrasil("ZZE5F67", "<html><body>nada</body></html>"),
+    "pode ter mudado", class = "veiculosbr_erro_consulta"
+  )
+})
+
+FICHA_SEM_TABELA = paste0(
+  "<html><body><h1>ZZE-5F67</h1><p>Marca: Honda</p><p><b>Modelo</b>: BIZ 125</p><p>Pot\u00eancia: 9 cv</p>",
+  "<dl><dt>Ano Modelo</dt><dd>2020</dd><dt>Cor</dt><dd></dd><dt>UF</dt><dd>SP</dd></dl>",
+  "<div><em>C\u00f3d. 811111-1</em><p>BIZ 125 ES</p><b>R$ 12.000,00</b></div>",
+  "<div><em>C\u00f3d. 811112-0</em><p>BIZ 125 KS</p><b>R$ 11.000,00</b></div></body></html>"
+)
+
+test_that("mesma leitura com outra marca\u00e7\u00e3o", {
+  consulta = ler_pagina_tabelafipebrasil("ZZE5F67", FICHA_SEM_TABELA)
+  expect_identical(consulta$veiculo$marca, "Honda")
+  expect_identical(consulta$veiculo$modelo, "BIZ 125")
+  expect_identical(consulta$veiculo$ano_modelo, 2020L)
+  expect_identical(consulta$veiculo$cor, NA_character_)
+  expect_identical(consulta$veiculo$uf, "SP")
+  expect_identical(consulta$fipe$codigo_fipe, c("811111-1", "811112-0"))
+  expect_identical(consulta$fipe$modelo, c("BIZ 125 ES", "BIZ 125 KS"))
+  expect_identical(consulta$fipe$preco, c(12000, 11000))
+})
+
+test_that("p\u00e1gina de outra placa n\u00e3o vale", {
+  expect_error(ler_pagina_tabelafipebrasil("ZZA9Z99", FICHA_SEM_TABELA), class = "veiculosbr_erro_consulta")
+})
+
+test_that("marca\u00e7\u00e3o de dezembro de 2026", {
+  consulta = placa_consultar("ZZH1A23")
+  expect_identical(consulta$veiculo$ano_fabricacao, 2002L)
+  expect_identical(consulta$veiculo$cor, NA_character_)
+  expect_identical(consulta$veiculo$segmento, "Motocicleta")
+  expect_identical(consulta$veiculo$municipio, "Campinas")
+  expect_identical(consulta$veiculo$uf, "SP")
+  expect_identical(consulta$veiculo$final_do_chassi, "00005")
+  expect_identical(consulta$fipe$modelo, "CG 125 CARGO/ CARGO KS/125i CARGO")
+})
+
+test_that("ve\u00edculo pela frase de resumo", {
+  veiculo = placa_consultar("ZZJ2B34")$veiculo
+  expect_identical(veiculo$marca, "Honda")
+  expect_identical(veiculo$modelo, "CG 125 CARGO")
+  expect_identical(veiculo$ano_fabricacao, 2003L)
+  expect_identical(veiculo$cor, "Branca")
+  expect_identical(veiculo$municipio, "Campinas")
+  expect_identical(veiculo$uf, "SP")
+  expect_identical(veiculo$segmento, "moto")
 })
 
 test_that("campos lidos da p\u00e1gina", {

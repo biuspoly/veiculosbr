@@ -63,6 +63,23 @@ sem consultar um site que respondeu 429 ou 403. Nada vai para o disco; a mesma c
 da memória. O recurso do `pydoll` de passar pelo Cloudflare **não** é usado: um site com desafio
 está dizendo que não quer robô.
 
+### Como a página de placa é lida (15/12/2026)
+
+O site mudou a marcação (rótulo de `<td>` para `<th>`, preço de tabela para lista, "Segmento" virou "Tipo
+Veiculo") e o pacote passou a responder "placa não encontrada" para placa que existia. Por isso a leitura
+deixou de usar tag e classe (`pagina_de_placa.py` e `pagina_de_placa.R`):
+
+- a ficha é a maior sequência de rótulo conhecido e valor; nome novo entra em `ROTULOS_DO_CAMPO`;
+- o preço é o `R$` logo depois de um código no formato `000000-0`;
+- sem ficha, vale a frase "Placa ... corresponde a moto Honda ...", com aviso;
+- placa inexistente responde HTTP 404 (conferido com uma placa ZZ). Página que abre e não dá para ler é falha
+  de leitura, nunca "não encontrada".
+
+Os tipos além de "Motocicleta" vêm do cadastro do Senatran e ainda não foram vistos na página nova.
+
+No mesmo dia: o catálogo separa Flex (código 5), e o pacote procurava flex como Gasolina (1) e
+"Alcool / Gasolina" como Álcool (2). Corrigido.
+
 ## Dependências
 
 | | R | Python |

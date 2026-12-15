@@ -2,7 +2,8 @@
 
 - tabelafipebrasil (padrão): a página pública https://www.tabelafipebrasil.com/placa/<placa>.
   O pacote espera 3 s entre consultas e, se o site recusar (limite de
-  consultas), fica 10 minutos sem consultá-lo.
+  consultas), fica 10 minutos sem consultá-lo. A leitura da página está em
+  pagina_de_placa.py.
 - parallelum (só quando pedida): a busca por placa da API do Parallelum, em
   teste ("Alpha"). A cota é de 5 consultas por mês sem token e 10 com o token
   gratuito (VEICULOSBR_FIPE_TOKEN); o pacote avisa quantas sobraram.
@@ -21,16 +22,26 @@ from dataclasses import asdict, dataclass, field
 from selectolax.lexbor import LexborHTMLParser
 
 from .fipe import valor_em_reais
+from .pagina_de_placa import (
+    ano_do_texto,
+    ler_codigos_fipe,
+    ler_ficha,
+    ler_resumo_da_placa,
+    pagina_cita_a_placa,
+    pagina_diz_que_nao_achou,
+    textos_da_pagina,
+)
 from .placa import placa_limpar, placa_valida
 from .rede import ErroDeConsulta, baixar
-from .semelhanca import palavras_do_nome
 
 ENDERECO_TABELAFIPEBRASIL = "https://www.tabelafipebrasil.com/placa/{placa}"
 ENDERECO_PARALLELUM_PLACA = "https://fipe.parallelum.com.br/api/v2/plates/{placa}"
 FONTE_TABELAFIPEBRASIL = "tabelafipebrasil.com (página pública de placa)"
 FONTE_PARALLELUM_PLACA = "Parallelum, busca por placa (fipe.parallelum.com.br)"
 TEXTO_PLACA_NAO_ENCONTRADA = "placa não encontrada"
-TIPO_PELO_SEGMENTO = {"AUTO": "carros", "MOTO": "motos", "CAMINHAO": "caminhoes"}
+TEXTO_PAGINA_NAO_LIDA = "a página abriu, mas o pacote não conseguiu ler o veículo: o site pode ter mudado"
+AVISO_FICHA_PELO_RESUMO = ("A ficha do veículo não foi achada na página: marca, modelo e ano saíram da frase de "
+                           "resumo, então confira com mais cuidado.")
 
 
 @dataclass
@@ -67,12 +78,6 @@ class ConsultaDePlaca:
     falhas: list[str] = field(default_factory=list)
 
 
-def tipo_pelo_segmento(segmento) -> str | None:
-    """carros, motos ou caminhoes; None quando a fonte não diz ou é algo que a FIPE não cobre."""
-    palavras = palavras_do_nome(segmento)
-    return TIPO_PELO_SEGMENTO.get(palavras[0]) if palavras else None
-
-
 def consultar_tabelafipebrasil(placa) -> ConsultaDePlaca | None:
     placa = placa_limpar(placa)
     resposta = baixar(ENDERECO_TABELAFIPEBRASIL.format(placa=placa))
@@ -82,43 +87,38 @@ def consultar_tabelafipebrasil(placa) -> ConsultaDePlaca | None:
 
 
 def ler_pagina_tabelafipebrasil(placa: str, html: str) -> ConsultaDePlaca | None:
+    """None quando a página diz que não achou a placa. Página que abriu e não deu para ler é
+    ErroDeConsulta: o site mudou, e isso não é o mesmo que a placa não existir."""
     pagina = LexborHTMLParser(html)
-
-    campos = {}
-    for linha in pagina.css("table.fipeTablePriceDetail tr"):
-        celulas = linha.css("td")
-        if len(celulas) == 2:
-            rotulo = " ".join(palavras_do_nome(celulas[0].text()))
-            campos[rotulo] = celulas[1].text(strip=True)
+    textos = textos_da_pagina(pagina)
+    avisos = []
+    campos = ler_ficha(textos)
     if not campos:
-        return None  # a página não achou a placa
+        resumos = [elemento.attributes.get("content") or "" for elemento in pagina.css("meta[content]")]
+        campos = ler_resumo_da_placa(placa, resumos + textos)
+        avisos.append(AVISO_FICHA_PELO_RESUMO)
+    if not campos and pagina_diz_que_nao_achou(textos):
+        return None
+    if not campos or not pagina_cita_a_placa(placa, html):
+        raise ErroDeConsulta(TEXTO_PAGINA_NAO_LIDA)
 
     veiculo = Veiculo(
         placa=placa,
         fonte=FONTE_TABELAFIPEBRASIL,
-        marca=campos.get("MARCA"),
-        modelo=campos.get("MODELO"),
-        ano_fabricacao=_numero_inteiro(campos.get("ANO")),
-        ano_modelo=_numero_inteiro(campos.get("ANO MODELO")),
-        cor=campos.get("COR"),
-        combustivel=campos.get("COMBUSTIVEL"),
-        municipio=campos.get("MUNICIPIO"),
-        uf=campos.get("UF"),
-        segmento=campos.get("SEGMENTO"),
-        final_do_chassi=_final_do_chassi(campos.get("CHASSI")),
+        marca=campos.get("marca"),
+        modelo=campos.get("modelo"),
+        ano_fabricacao=ano_do_texto(campos.get("ano_fabricacao")),
+        ano_modelo=ano_do_texto(campos.get("ano_modelo")),
+        cor=campos.get("cor"),
+        combustivel=campos.get("combustivel"),
+        municipio=campos.get("municipio"),
+        uf=campos.get("uf"),
+        segmento=campos.get("segmento"),
+        final_do_chassi=_final_do_chassi(campos.get("chassi")),
     )
-
-    fipe = []
-    for linha in pagina.css("table.fipe-desktop tr"):
-        celulas = linha.css("td")
-        if len(celulas) != 3 or "fipeList" in (celulas[0].attributes.get("class") or ""):
-            continue  # a linha do cabeçalho
-        fipe.append(FipeDaFonte(
-            codigo_fipe=celulas[0].text(strip=True),
-            modelo=celulas[1].text(strip=True),
-            preco=valor_em_reais(celulas[2].text(strip=True)),
-        ))
-    return ConsultaDePlaca(veiculo, fipe)
+    fipe = [FipeDaFonte(codigo, modelo, preco)
+            for codigo, modelo, preco in ler_codigos_fipe(textos, veiculo.marca, veiculo.modelo)]
+    return ConsultaDePlaca(veiculo, fipe, avisos)
 
 
 def consultar_parallelum(placa) -> ConsultaDePlaca | None:

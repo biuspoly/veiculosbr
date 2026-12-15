@@ -7,9 +7,10 @@ import pytest
 
 import veiculosbr
 from veiculosbr import fipe_marcas, fipe_preco, rede
-from veiculosbr.fipe import valor_em_reais
-from veiculosbr.fontes_placa import ler_pagina_tabelafipebrasil, placa_consultar, tipo_pelo_segmento
-from veiculosbr.rede import RespostaNaoGravada, baixar, nome_do_arquivo_gravado
+from veiculosbr.fipe import codigo_do_combustivel, valor_em_reais
+from veiculosbr.fontes_placa import ler_pagina_tabelafipebrasil, placa_consultar
+from veiculosbr.pagina_de_placa import tipo_pelo_segmento
+from veiculosbr.rede import ErroDeConsulta, RespostaNaoGravada, baixar, nome_do_arquivo_gravado
 
 RAIZ = Path(__file__).resolve().parents[2]
 
@@ -25,6 +26,9 @@ def test_tipo_pelo_segmento():
     assert tipo_pelo_segmento("Auto") == "carros"
     assert tipo_pelo_segmento("Moto") == "motos"
     assert tipo_pelo_segmento("Caminhão") == "caminhoes"
+    assert tipo_pelo_segmento("Motocicleta") == "motos"
+    assert tipo_pelo_segmento("Automóvel") == "carros"
+    assert tipo_pelo_segmento("Caminhão Trator") == "caminhoes"
     assert tipo_pelo_segmento("Outros") is None
     assert tipo_pelo_segmento(None) is None
 
@@ -52,8 +56,56 @@ def test_espera_entre_consultas_ao_mesmo_site(monkeypatch):
     assert esperas == [1.5, 3.0]
 
 
-def test_pagina_sem_tabela_nao_acha_a_placa():
-    assert ler_pagina_tabelafipebrasil("ZZE5F67", "<html><body>nada</body></html>") is None
+def test_codigo_do_combustivel():
+    assert codigo_do_combustivel("Gasolina") == "1"
+    assert codigo_do_combustivel("Alcool") == "2"
+    assert codigo_do_combustivel("Alcool / Gasolina") == "5"
+    assert codigo_do_combustivel("Flex") == "5"
+    assert codigo_do_combustivel("Elétrico") is None
+    assert codigo_do_combustivel(None) is None
+
+
+def test_pagina_que_diz_que_nao_achou_e_pagina_ilegivel():
+    pagina = "<html><body><p>Placa ZZE5F67 não encontrada</p></body></html>"
+    assert ler_pagina_tabelafipebrasil("ZZE5F67", pagina) is None
+    with pytest.raises(ErroDeConsulta, match="pode ter mudado"):
+        ler_pagina_tabelafipebrasil("ZZE5F67", "<html><body>nada</body></html>")
+
+
+FICHA_SEM_TABELA = (
+    "<html><body><h1>ZZE-5F67</h1><p>Marca: Honda</p><p><b>Modelo</b>: BIZ 125</p><p>Potência: 9 cv</p>"
+    "<dl><dt>Ano Modelo</dt><dd>2020</dd><dt>Cor</dt><dd></dd><dt>UF</dt><dd>SP</dd></dl>"
+    "<div><em>Cód. 811111-1</em><p>BIZ 125 ES</p><b>R$ 12.000,00</b></div>"
+    "<div><em>Cód. 811112-0</em><p>BIZ 125 KS</p><b>R$ 11.000,00</b></div></body></html>"
+)
+
+
+def test_mesma_leitura_com_outra_marcacao():
+    consulta = ler_pagina_tabelafipebrasil("ZZE5F67", FICHA_SEM_TABELA)
+    veiculo = consulta.veiculo
+    assert (veiculo.marca, veiculo.modelo, veiculo.ano_modelo) == ("Honda", "BIZ 125", 2020)
+    assert (veiculo.cor, veiculo.uf) == (None, "SP")
+    assert [(fipe.codigo_fipe, fipe.modelo, fipe.preco) for fipe in consulta.fipe] == [
+        ("811111-1", "BIZ 125 ES", 12000.0), ("811112-0", "BIZ 125 KS", 11000.0)]
+
+
+def test_pagina_de_outra_placa_nao_vale():
+    with pytest.raises(ErroDeConsulta):
+        ler_pagina_tabelafipebrasil("ZZA9Z99", FICHA_SEM_TABELA)
+
+
+def test_marcacao_de_dezembro_de_2026():
+    consulta = placa_consultar("ZZH1A23")
+    veiculo = consulta.veiculo
+    assert (veiculo.ano_fabricacao, veiculo.cor, veiculo.segmento) == (2002, None, "Motocicleta")
+    assert (veiculo.municipio, veiculo.uf, veiculo.final_do_chassi) == ("Campinas", "SP", "00005")
+    assert [fipe.modelo for fipe in consulta.fipe] == ["CG 125 CARGO/ CARGO KS/125i CARGO"]
+
+
+def test_veiculo_pela_frase_de_resumo():
+    veiculo = placa_consultar("ZZJ2B34").veiculo
+    assert (veiculo.marca, veiculo.modelo, veiculo.ano_fabricacao) == ("Honda", "CG 125 CARGO", 2003)
+    assert (veiculo.cor, veiculo.municipio, veiculo.uf, veiculo.segmento) == ("Branca", "Campinas", "SP", "moto")
 
 
 def test_campos_lidos_da_pagina():
