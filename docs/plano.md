@@ -54,8 +54,17 @@ achou os mesmos códigos e preços que o tabelafipebrasil mostrava.
 | placafipe.com | bloqueia `/placa/` para robôs de IA; Cloudflare 403 | — | fora |
 | keplaca.com | o mesmo `robots.txt` do placafipe.com; desafio do Cloudflare | — | fora |
 | consultarplaca.com.br | — | pago por crédito | fora |
+| carrofipe.com.br (18/12/2026) | bloqueia `/api` | não há página de resultado: o formulário chama a API interna do site, e o relatório completo é pago por Pix | fora (seria usar API escondida) |
+| buscafipe.com (18/12/2026) | bloqueia `/api/` | `/consulta-placa/?placa=` devolve só a página genérica; o veículo vem da API interna | fora, pelo mesmo motivo |
 
 O tabelafipebrasil e o Parallelum devolveram o mesmo veículo (mesmo final de chassi): leem a mesma base.
+
+Desde 18/12/2026 (pedido do usuário: "tudo o que conseguir coletar informando placa"), a ficha da página também
+dá `especie`, `cilindrada`, `passageiros`, `peso_bruto_total` e `importado`; antes esses rótulos eram lidos
+só para não confundir campo vazio com o rótulo seguinte. O peso fica como texto: o site não diz a unidade (uma
+moto aparece com "29"). A mesma página mostra o IPVA de 23 estados (valor venal, alíquota e imposto),
+**ainda não lido**: falta ver, numa placa de estado coberto, como vem o bloco "IPVA desta moto" (na de
+Alagoas ele diz que não há detalhes).
 
 Regras de toda fonte lida: o robô se identifica, espera entre consultas ao mesmo site (3 s no tabelafipebrasil;
 1,5 s no Parallelum, que em 29/10/2026 respondia `x-throttle-limit: 50` por minuto) e fica 10 minutos

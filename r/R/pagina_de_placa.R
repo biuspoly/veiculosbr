@@ -17,11 +17,14 @@ ROTULOS_DO_CAMPO = list(
   municipio = c("MUNICIPIO", "CIDADE"),
   uf = "UF",
   segmento = c("SEGMENTO", "TIPO VEICULO", "TIPO DE VEICULO", "TIPO DO VEICULO"),
+  especie = c("ESPECIE VEICULO", "ESPECIE DO VEICULO", "ESPECIE"),
+  cilindrada = "CILINDRADA",
+  passageiros = "PASSAGEIROS",
+  peso_bruto_total = "PESO BRUTO TOTAL",
+  importado = "IMPORTADO",
   chassi = "CHASSI"
 )
-# Não são usados, mas precisam ser conhecidos: sem isso, um campo vazio pegaria o rótulo seguinte como valor.
-ROTULOS_SEM_USO = c("CILINDRADA", "IMPORTADO", "PESO BRUTO TOTAL", "ESPECIE VEICULO", "PASSAGEIROS")
-ROTULOS_CONHECIDOS = c(unlist(ROTULOS_DO_CAMPO, use.names = FALSE), ROTULOS_SEM_USO)
+ROTULOS_CONHECIDOS = unlist(ROTULOS_DO_CAMPO, use.names = FALSE)
 # Quantos textos desconhecidos seguidos a ficha pode ter no meio (um rótulo novo e o valor contam dois).
 MAXIMO_DE_TEXTOS_DESCONHECIDOS = 4
 TEXTOS_VISIVEIS = "//body//text()[not(ancestor::script or ancestor::style or ancestor::noscript or ancestor::select)]"

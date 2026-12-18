@@ -8,7 +8,14 @@ import pytest
 import veiculosbr
 from veiculosbr import fipe_candidatos, fipe_marcas, fipe_por_placa, fipe_preco, rede
 from veiculosbr.fipe import codigo_do_combustivel, valor_em_reais
-from veiculosbr.fontes_placa import ler_pagina_tabelafipebrasil, placa_consultar
+from veiculosbr.fontes_placa import (
+    _cilindrada,
+    _importado,
+    _passageiros,
+    ler_pagina_tabelafipebrasil,
+    ler_resposta_parallelum,
+    placa_consultar,
+)
 from veiculosbr.pagina_de_placa import tipo_pelo_segmento
 from veiculosbr.rede import ErroDeConsulta, RespostaNaoGravada, baixar, nome_do_arquivo_gravado
 
@@ -99,7 +106,28 @@ def test_marcacao_de_dezembro_de_2026():
     veiculo = consulta.veiculo
     assert (veiculo.ano_fabricacao, veiculo.cor, veiculo.segmento) == (2002, None, "Motocicleta")
     assert (veiculo.municipio, veiculo.uf, veiculo.final_do_chassi) == ("Campinas", "SP", "00005")
+    assert (veiculo.especie, veiculo.cilindrada, veiculo.passageiros) == ("Passageiro", 125, 2)
+    assert (veiculo.peso_bruto_total, veiculo.importado) == ("29", False)
     assert [fipe.modelo for fipe in consulta.fipe] == ["CG 125 CARGO/ CARGO KS/125i CARGO"]
+
+
+def test_campos_que_a_pagina_nao_mostra_ficam_vazios():
+    veiculo = placa_consultar("ZZL4D56").veiculo
+    assert veiculo.cor == "Branca"
+    assert (veiculo.especie, veiculo.cilindrada, veiculo.passageiros) == (None, None, None)
+    assert (veiculo.peso_bruto_total, veiculo.importado) == (None, None)
+
+
+def test_cilindrada_passageiros_e_importado():
+    assert [_cilindrada(texto) for texto in ["162 cc", "1.598 cc", "999", "50CC", "1.6", "", None]] == [
+        162, 1598, 999, 50, None, None, None]
+    assert [_passageiros(texto) for texto in ["2", " 5 ", "dois", None]] == [2, 5, None, None]
+    assert [_importado(texto) for texto in ["Não", "SIM", "talvez", None]] == [False, True, None, None]
+
+
+def test_importado_pelo_parallelum():
+    assert ler_resposta_parallelum("ZZF6G78", '{"brand": "HONDA", "imported": true}').veiculo.importado is True
+    assert ler_resposta_parallelum("ZZF6G78", '{"brand": "HONDA"}').veiculo.importado is None
 
 
 def test_veiculo_pela_frase_de_resumo():

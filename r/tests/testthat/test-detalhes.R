@@ -82,7 +82,39 @@ test_that("marca\u00e7\u00e3o de dezembro de 2026", {
   expect_identical(consulta$veiculo$municipio, "Campinas")
   expect_identical(consulta$veiculo$uf, "SP")
   expect_identical(consulta$veiculo$final_do_chassi, "00005")
+  expect_identical(consulta$veiculo$especie, "Passageiro")
+  expect_identical(consulta$veiculo$cilindrada, 125L)
+  expect_identical(consulta$veiculo$passageiros, 2L)
+  expect_identical(consulta$veiculo$peso_bruto_total, "29")
+  expect_identical(consulta$veiculo$importado, FALSE)
   expect_identical(consulta$fipe$modelo, "CG 125 CARGO/ CARGO KS/125i CARGO")
+})
+
+test_that("campos que a p\u00e1gina n\u00e3o mostra ficam vazios", {
+  veiculo = placa_consultar("ZZL4D56")$veiculo
+  expect_identical(veiculo$cor, "Branca")
+  expect_identical(veiculo$especie, NA_character_)
+  expect_identical(veiculo$cilindrada, NA_integer_)
+  expect_identical(veiculo$passageiros, NA_integer_)
+  expect_identical(veiculo$peso_bruto_total, NA_character_)
+  expect_identical(veiculo$importado, NA)
+})
+
+test_that("cilindrada, passageiros e importado", {
+  textos_de_cilindrada = list("162 cc", "1.598 cc", "999", "50CC", "1.6", "", NULL)
+  expect_identical(
+    vapply(textos_de_cilindrada, cilindrada_em_cc, integer(1)),
+    c(162L, 1598L, 999L, 50L, NA, NA, NA)
+  )
+  textos_de_passageiros = list("2", " 5 ", "dois", NULL)
+  expect_identical(vapply(textos_de_passageiros, numero_de_passageiros, integer(1)), c(2L, 5L, NA, NA))
+  textos_de_importado = list("N\u00e3o", "SIM", "talvez", NULL)
+  expect_identical(vapply(textos_de_importado, sim_ou_nao, logical(1)), c(FALSE, TRUE, NA, NA))
+})
+
+test_that("importado pelo Parallelum", {
+  expect_identical(ler_resposta_parallelum("ZZF6G78", '{"brand": "HONDA", "imported": true}')$veiculo$importado, TRUE)
+  expect_identical(ler_resposta_parallelum("ZZF6G78", '{"brand": "HONDA"}')$veiculo$importado, NA)
 })
 
 test_that("ve\u00edculo pela frase de resumo", {

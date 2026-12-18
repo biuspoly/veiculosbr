@@ -33,6 +33,7 @@ from .pagina_de_placa import (
 )
 from .placa import placa_limpar, placa_valida
 from .rede import ErroDeConsulta, baixar
+from .semelhanca import palavras_do_nome
 
 ENDERECO_TABELAFIPEBRASIL = "https://www.tabelafipebrasil.com/placa/{placa}"
 ENDERECO_PARALLELUM_PLACA = "https://fipe.parallelum.com.br/api/v2/plates/{placa}"
@@ -42,10 +43,19 @@ TEXTO_PLACA_NAO_ENCONTRADA = "placa não encontrada"
 TEXTO_PAGINA_NAO_LIDA = "a página abriu, mas o pacote não conseguiu ler o veículo: o site pode ter mudado"
 AVISO_FICHA_PELO_RESUMO = ("A ficha do veículo não foi achada na página: marca, modelo e ano saíram da frase de "
                            "resumo, então confira com mais cuidado.")
+CILINDRADA = r"([0-9]{1,2}\.[0-9]{3}|[0-9]{2,5}) ?(?:CC|CM3|CM³)?"
+RESPOSTA_SIM_OU_NAO = {"SIM": True, "NAO": False}
 
 
 @dataclass
 class Veiculo:
+    """O veículo como a fonte da placa mostrou. Campo que a fonte não mostra fica None.
+
+    segmento é o tipo do cadastro (Motocicleta, Automóvel...); especie, o uso
+    (Passageiro, Carga...); cilindrada em cc; peso_bruto_total vem como o site
+    escreve, porque ele não diz a unidade.
+    """
+
     placa: str
     fonte: str
     marca: str | None = None
@@ -57,6 +67,11 @@ class Veiculo:
     municipio: str | None = None
     uf: str | None = None
     segmento: str | None = None
+    especie: str | None = None
+    cilindrada: int | None = None
+    passageiros: int | None = None
+    peso_bruto_total: str | None = None
+    importado: bool | None = None
     final_do_chassi: str | None = None
 
     def para_dict(self) -> dict:
@@ -114,6 +129,11 @@ def ler_pagina_tabelafipebrasil(placa: str, html: str) -> ConsultaDePlaca | None
         municipio=campos.get("municipio"),
         uf=campos.get("uf"),
         segmento=campos.get("segmento"),
+        especie=campos.get("especie"),
+        cilindrada=_cilindrada(campos.get("cilindrada")),
+        passageiros=_passageiros(campos.get("passageiros")),
+        peso_bruto_total=campos.get("peso_bruto_total"),
+        importado=_importado(campos.get("importado")),
         final_do_chassi=_final_do_chassi(campos.get("chassi")),
     )
     fipe = [FipeDaFonte(codigo, modelo, preco)
@@ -153,6 +173,7 @@ def ler_resposta_parallelum(placa: str, texto_json: str) -> ConsultaDePlaca | No
         municipio=dados.get("city") or None,
         uf=dados.get("state") or None,
         segmento=dados.get("segment") or None,
+        importado=dados.get("imported") if isinstance(dados.get("imported"), bool) else None,
         final_do_chassi=_final_do_chassi(dados.get("chassis")),
     )
     fipe = [FipeDaFonte(item["codeFipe"], item["model"], valor_em_reais(item["price"]))
@@ -196,6 +217,21 @@ def placa_consultar(placa, fontes=FONTES_PADRAO) -> ConsultaDePlaca:
 def _numero_inteiro(texto) -> int | None:
     numeros = re.sub(r"[^0-9]", "", str(texto or ""))
     return int(numeros) if numeros else None
+
+
+def _cilindrada(texto) -> int | None:
+    """Em cc: "162 cc" vira 162 e "1.598 cc" vira 1598. Em litros ("1.6") fica None: a conta seria aproximada."""
+    achado = re.fullmatch(CILINDRADA, str(texto or "").strip(), re.IGNORECASE)
+    return int(achado[1].replace(".", "")) if achado else None
+
+
+def _passageiros(texto) -> int | None:
+    texto = str(texto or "").strip()
+    return int(texto) if re.fullmatch(r"[0-9]{1,3}", texto) else None
+
+
+def _importado(texto) -> bool | None:
+    return RESPOSTA_SIM_OU_NAO.get(" ".join(palavras_do_nome(texto)))
 
 
 def _final_do_chassi(texto) -> str | None:

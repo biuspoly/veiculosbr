@@ -77,7 +77,7 @@ fipe_preco("caminhoes", "515134-1", 2018)           # o preço de outubro/2026, 
 fipe_precos_da_marca("motos", "80", 2005)           # as 24 motos da Honda de 2005, com o código FIPE
 
 resultado = fipe_por_placa("ABC1D23")
-resultado$veiculo      # marca, modelo, ano, cidade... e de qual site veio
+resultado$veiculo      # marca, modelo, ano, cor, cidade, cilindrada, passageiros, importado... e de qual site veio
 resultado$candidatos   # todos os códigos FIPE possíveis, com preço, confiança e semelhança
 resultado$avisos       # sempre inclui o aviso de que pode estar errado
 resultado$falhas       # o que deu errado em cada fonte (ex.: o site pediu pausa)

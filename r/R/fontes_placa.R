@@ -11,6 +11,8 @@ AVISO_FICHA_PELO_RESUMO = paste0(
   "A ficha do ve\u00edculo n\u00e3o foi achada na p\u00e1gina: marca, modelo e ano sa\u00edram da frase de ",
   "resumo, ent\u00e3o confira com mais cuidado."
 )
+CILINDRADA = "^([0-9]{1,2}\\.[0-9]{3}|[0-9]{2,5}) ?(?:CC|CM3|CM\u00b3)?$"
+RESPOSTA_SIM_OU_NAO = c(SIM = TRUE, NAO = FALSE)
 FONTES_DE_PLACA = c("tabelafipebrasil", "parallelum")
 
 # Tenta as fontes na ordem e para na primeira que achar a placa. Devolve
@@ -89,6 +91,11 @@ ler_pagina_tabelafipebrasil = function(placa, html) {
     municipio = campos[["municipio"]],
     uf = campos[["uf"]],
     segmento = campos[["segmento"]],
+    especie = campos[["especie"]],
+    cilindrada = cilindrada_em_cc(campos[["cilindrada"]]),
+    passageiros = numero_de_passageiros(campos[["passageiros"]]),
+    peso_bruto_total = campos[["peso_bruto_total"]],
+    importado = sim_ou_nao(campos[["importado"]]),
     final_do_chassi = final_do_chassi(campos[["chassi"]])
   )
   fipe = ler_codigos_fipe(textos, veiculo$marca, veiculo$modelo)
@@ -130,6 +137,7 @@ ler_resposta_parallelum = function(placa, texto_json) {
     municipio = dados$city,
     uf = dados$state,
     segmento = dados$segment,
+    importado = if (is.logical(dados$imported) && length(dados$imported) == 1) dados$imported else NA,
     final_do_chassi = final_do_chassi(dados$chassis)
   )
   precos_da_api = dados$fipePrices
@@ -141,9 +149,13 @@ ler_resposta_parallelum = function(placa, texto_json) {
   list(veiculo = veiculo, fipe = fipe, avisos = character(), falhas = character())
 }
 
+# Campo que a fonte não mostra fica NA. segmento é o tipo do cadastro (Motocicleta, Automóvel...);
+# especie, o uso (Passageiro, Carga...); peso_bruto_total vem como o site escreve, sem unidade.
 montar_veiculo = function(placa, fonte, marca = NULL, modelo = NULL, ano_fabricacao = NA_integer_,
                           ano_modelo = NA_integer_, cor = NULL, combustivel = NULL, municipio = NULL,
-                          uf = NULL, segmento = NULL, final_do_chassi = NA_character_) {
+                          uf = NULL, segmento = NULL, especie = NULL, cilindrada = NA_integer_,
+                          passageiros = NA_integer_, peso_bruto_total = NULL, importado = NA,
+                          final_do_chassi = NA_character_) {
   data.frame(
     placa = placa,
     fonte = fonte,
@@ -156,6 +168,11 @@ montar_veiculo = function(placa, fonte, marca = NULL, modelo = NULL, ano_fabrica
     municipio = texto_ou_na(municipio),
     uf = texto_ou_na(uf),
     segmento = texto_ou_na(segmento),
+    especie = texto_ou_na(especie),
+    cilindrada = cilindrada,
+    passageiros = passageiros,
+    peso_bruto_total = texto_ou_na(peso_bruto_total),
+    importado = importado,
     final_do_chassi = final_do_chassi
   )
 }
@@ -178,6 +195,32 @@ numero_inteiro = function(texto) {
   }
   numeros = gsub("[^0-9]", "", texto)
   if (numeros == "") NA_integer_ else as.integer(numeros)
+}
+
+# Em cc: "162 cc" vira 162 e "1.598 cc" vira 1598. Em litros ("1.6") fica NA: a conta seria aproximada.
+cilindrada_em_cc = function(texto) {
+  if (texto_vazio(texto)) {
+    return(NA_integer_)
+  }
+  texto = trimws(texto)
+  if (!grepl(CILINDRADA, texto, perl = TRUE, ignore.case = TRUE)) {
+    return(NA_integer_)
+  }
+  numero = sub(CILINDRADA, "\\1", texto, perl = TRUE, ignore.case = TRUE)
+  as.integer(gsub(".", "", numero, fixed = TRUE))
+}
+
+numero_de_passageiros = function(texto) {
+  if (texto_vazio(texto)) {
+    return(NA_integer_)
+  }
+  texto = trimws(texto)
+  if (grepl("^[0-9]{1,3}$", texto)) as.integer(texto) else NA_integer_
+}
+
+sim_ou_nao = function(texto) {
+  resposta = paste(palavras_do_nome(texto), collapse = " ")
+  if (resposta %in% names(RESPOSTA_SIM_OU_NAO)) RESPOSTA_SIM_OU_NAO[[resposta]] else NA
 }
 
 final_do_chassi = function(texto) {

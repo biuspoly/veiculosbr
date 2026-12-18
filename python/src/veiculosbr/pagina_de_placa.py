@@ -26,11 +26,14 @@ ROTULOS_DO_CAMPO = {
     "municipio": ("MUNICIPIO", "CIDADE"),
     "uf": ("UF",),
     "segmento": ("SEGMENTO", "TIPO VEICULO", "TIPO DE VEICULO", "TIPO DO VEICULO"),
+    "especie": ("ESPECIE VEICULO", "ESPECIE DO VEICULO", "ESPECIE"),
+    "cilindrada": ("CILINDRADA",),
+    "passageiros": ("PASSAGEIROS",),
+    "peso_bruto_total": ("PESO BRUTO TOTAL",),
+    "importado": ("IMPORTADO",),
     "chassi": ("CHASSI",),
 }
-# Não são usados, mas precisam ser conhecidos: sem isso, um campo vazio pegaria o rótulo seguinte como valor.
-ROTULOS_SEM_USO = ("CILINDRADA", "IMPORTADO", "PESO BRUTO TOTAL", "ESPECIE VEICULO", "PASSAGEIROS")
-ROTULOS_CONHECIDOS = {rotulo for rotulos in ROTULOS_DO_CAMPO.values() for rotulo in rotulos} | set(ROTULOS_SEM_USO)
+ROTULOS_CONHECIDOS = {rotulo for rotulos in ROTULOS_DO_CAMPO.values() for rotulo in rotulos}
 # Quantos textos desconhecidos seguidos a ficha pode ter no meio (um rótulo novo e o valor contam dois).
 MAXIMO_DE_TEXTOS_DESCONHECIDOS = 4
 ELEMENTOS_SEM_TEXTO_VISIVEL = {"script", "style", "noscript", "select"}

@@ -37,7 +37,12 @@ conferir em outro lugar (confiança média, sem o mês de referência).
 }
 \value{
 Uma lista com \code{placa}, \code{veiculo} (\code{data.frame} de uma linha ou
-\code{NULL}), \code{candidatos} (\code{data.frame} com \code{codigo_fipe}, \code{modelo_fipe},
+\code{NULL}, com \code{placa}, \code{fonte}, \code{marca}, \code{modelo}, \code{ano_fabricacao},
+\code{ano_modelo}, \code{cor}, \code{combustivel}, \code{municipio}, \code{uf}, \code{segmento} (o tipo
+do cadastro: Motocicleta, Automóvel...), \code{especie} (Passageiro, Carga...),
+\code{cilindrada} (em cc), \code{passageiros}, \code{peso_bruto_total} (como o site
+escreve, porque ele não diz a unidade), \code{importado} e \code{final_do_chassi};
+o que a fonte não mostra fica \code{NA}), \code{candidatos} (\code{data.frame} com \code{codigo_fipe}, \code{modelo_fipe},
 \code{ano_modelo}, \code{combustivel}, \code{preco}, \code{referencia}, \code{semelhanca},
 \code{confianca}, \code{origem} e \code{conferido_no_catalogo}), \code{avisos} e \code{falhas}.
 }

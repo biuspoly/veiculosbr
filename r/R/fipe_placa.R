@@ -77,7 +77,12 @@ SEGMENTOS_QUE_NAO_DIZEM_O_TIPO = c("CAMINHONETE", "CAMIONETA", "UTILITARIO")
 #'   - `"tabelafipebrasil"`: o preço que a página da placa mostrou, sem
 #'     conferir em outro lugar (confiança média, sem o mês de referência).
 #' @return Uma lista com `placa`, `veiculo` (`data.frame` de uma linha ou
-#'   `NULL`), `candidatos` (`data.frame` com `codigo_fipe`, `modelo_fipe`,
+#'   `NULL`, com `placa`, `fonte`, `marca`, `modelo`, `ano_fabricacao`,
+#'   `ano_modelo`, `cor`, `combustivel`, `municipio`, `uf`, `segmento` (o tipo
+#'   do cadastro: Motocicleta, Automóvel...), `especie` (Passageiro, Carga...),
+#'   `cilindrada` (em cc), `passageiros`, `peso_bruto_total` (como o site
+#'   escreve, porque ele não diz a unidade), `importado` e `final_do_chassi`;
+#'   o que a fonte não mostra fica `NA`), `candidatos` (`data.frame` com `codigo_fipe`, `modelo_fipe`,
 #'   `ano_modelo`, `combustivel`, `preco`, `referencia`, `semelhanca`,
 #'   `confianca`, `origem` e `conferido_no_catalogo`), `avisos` e `falhas`.
 #' @source Veja a seção "De onde vêm os dados" em [veiculosbr].
