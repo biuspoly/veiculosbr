@@ -84,7 +84,8 @@ test_that("candidatos pelo nome", {
 test_that("pre\u00e7os da marca", {
   for (caso in ler_casos("fipe_precos_da_marca.json")) {
     rotulo = caso$descricao
-    precos = fipe_precos_da_marca(caso$tipo, caso$marca, caso$ano)
+    fonte = if (is.null(caso$fonte)) "parallelum" else caso$fonte
+    precos = fipe_precos_da_marca(caso$tipo, caso$marca, caso$ano, fonte = fonte)
 
     expect_identical(nrow(precos), length(caso$precos), label = rotulo)
     for (posicao in seq_along(caso$precos)) {

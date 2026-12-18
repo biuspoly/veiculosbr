@@ -1,9 +1,7 @@
 """Os dois catálogos FIPE que a busca pela placa pode usar, com as mesmas perguntas.
 
-- "parallelum" (o primeiro): a API de fipe.py. 500 consultas por dia sem token.
-- "tabelafipe" (a reserva, para quando o primeiro falhar): a API pública do tabelafipe.info
-  (https://tabelafipe.info/api-tabela-fipe), um site independente que repete a
-  tabela FIPE. Sem cadastro, 60 consultas por minuto; pede para ser citado.
+- "parallelum" (o primeiro) e "tabelafipe" (a reserva, para quando o primeiro
+  falhar): as duas fontes de fipe.py, onde estão descritas.
 
 A nota de semelhança é sempre a do pacote (semelhanca.py), não a do site: assim
 os dois catálogos dão os mesmos candidatos.
@@ -11,13 +9,14 @@ os dois catálogos dão os mesmos candidatos.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 
 from .fipe import (
+    FONTES_DO_CATALOGO,
     ItemDoCatalogo,
     PrecoFipe,
     codigo_do_combustivel,
+    consultar_tabelafipe,
     fipe_anos,
     fipe_anos_da_marca,
     fipe_marcas,
@@ -25,16 +24,14 @@ from .fipe import (
     fipe_modelos_do_ano,
     fipe_preco,
     fipe_preco_do_modelo,
-    validar_tipo,
+    itens_do_tabelafipe,
+    preco_da_linha,
 )
-from .rede import baixar
 
-CATALOGOS = ("parallelum", "tabelafipe")
+CATALOGOS = FONTES_DO_CATALOGO
 # O tabelafipebrasil não é consultado de novo: é o preço que a página da placa já mostrou.
 PAGINA_DA_PLACA = "tabelafipebrasil"
 CATALOGOS_PELA_PLACA = (*CATALOGOS, PAGINA_DA_PLACA)
-ENDERECO_TABELAFIPE = "https://api.tabelafipe.info/api/v1"
-FONTE_TABELAFIPE = "Tabela FIPE, dados via tabelafipe.info"
 
 
 @dataclass
@@ -55,16 +52,11 @@ def validar_catalogos(catalogos, aceitos=CATALOGOS) -> list[str]:
 
 
 def marcas_do_catalogo(catalogo: str, tipo: str) -> list[ItemDoCatalogo]:
-    if catalogo == "parallelum":
-        return fipe_marcas(tipo)
-    validar_tipo(tipo)
-    return _itens_do_tabelafipe(_consultar_tabelafipe(f"/{tipo}/marcas"), "brands")
+    return fipe_marcas(tipo, fonte=catalogo)
 
 
 def modelos_do_catalogo(catalogo: str, tipo: str, marca: str) -> list[ItemDoCatalogo]:
-    if catalogo == "parallelum":
-        return fipe_modelos(tipo, marca)
-    return _itens_do_tabelafipe(_consultar_tabelafipe(f"/{tipo}/{marca}/modelos"), "models")
+    return fipe_modelos(tipo, marca, fonte=catalogo)
 
 
 def modelos_do_ano_no_catalogo(catalogo: str, tipo: str, marca: str, ano_modelo: int,
@@ -73,16 +65,16 @@ def modelos_do_ano_no_catalogo(catalogo: str, tipo: str, marca: str, ano_modelo:
         return [ModeloDoAno(modelo.codigo, modelo.nome, codigo_do_ano)
                 for codigo_do_ano in _codigos_de_ano_da_marca(tipo, marca, ano_modelo, combustivel)
                 for modelo in fipe_modelos_do_ano(tipo, marca, codigo_do_ano)]
-    resposta = _consultar_tabelafipe(f"/{tipo}/{marca}/modelos?ano={ano_modelo}")
+    resposta = consultar_tabelafipe(f"/{tipo}/{marca}/modelos?ano={ano_modelo}")
     return [ModeloDoAno(modelo.codigo, modelo.nome, str(ano_modelo))
-            for modelo in _itens_do_tabelafipe(resposta, "models")]
+            for modelo in itens_do_tabelafipe(resposta, "models")]
 
 
 def preco_do_modelo_no_catalogo(catalogo: str, tipo: str, marca: str, modelo: ModeloDoAno,
                                 combustivel) -> PrecoFipe | None:
     if catalogo == "parallelum":
         return fipe_preco_do_modelo(tipo, marca, modelo.codigo, modelo.codigo_do_ano)
-    resposta = _consultar_tabelafipe(f"/{tipo}/{marca}/{modelo.codigo}/anos")
+    resposta = consultar_tabelafipe(f"/{tipo}/{marca}/{modelo.codigo}/anos")
     return _preco_do_ano(resposta.get("years", []), modelo.codigo_do_ano, combustivel)
 
 
@@ -90,7 +82,7 @@ def preco_do_codigo_no_catalogo(catalogo: str, tipo: str, codigo_fipe: str, ano_
                                 combustivel) -> PrecoFipe | None:
     if catalogo == "parallelum":
         return _preco_do_codigo_no_parallelum(tipo, codigo_fipe, ano_modelo, combustivel)
-    resposta = _consultar_tabelafipe(f"/lote?codigos={codigo_fipe}")
+    resposta = consultar_tabelafipe(f"/lote?codigos={codigo_fipe}")
     return _preco_do_ano(resposta.get("results", []), ano_modelo, combustivel)
 
 
@@ -124,27 +116,4 @@ def _preco_do_ano(linhas: list[dict], ano_modelo, combustivel) -> PrecoFipe | No
     do_combustivel = [linha for linha in do_ano
                       if codigo_combustivel and codigo_do_combustivel(linha["fuel_name"]) == codigo_combustivel]
     escolhidas = do_combustivel or do_ano
-    if not escolhidas:
-        return None
-    linha = escolhidas[0]
-    return PrecoFipe(
-        codigo_fipe=linha["codigo_fipe"], marca=linha["brand_name"], modelo=linha["model_name"],
-        ano_modelo=int(linha["model_year"]), combustivel=linha["fuel_name"],
-        preco=int(linha["value_cents"]) / 100, referencia=_mes_da_tabela(), fonte=FONTE_TABELAFIPE,
-    )
-
-
-def _mes_da_tabela() -> str | None:
-    # O site escreve "dezembro/2026"; o Parallelum, "dezembro de 2026".
-    mes = _consultar_tabelafipe("/referencia").get("label")
-    return mes.replace("/", " de ") if mes else None
-
-
-def _itens_do_tabelafipe(resposta: dict, campo: str) -> list[ItemDoCatalogo]:
-    return [ItemDoCatalogo(item["slug"], item["name"]) for item in resposta.get(campo, [])]
-
-
-def _consultar_tabelafipe(caminho: str) -> dict:
-    resposta = baixar(ENDERECO_TABELAFIPE + caminho)
-    # A API responde 404 quando a marca não tem nenhum modelo no ano pedido.
-    return {} if resposta.status == 404 else json.loads(resposta.texto)
+    return preco_da_linha(escolhidas[0]) if escolhidas else None

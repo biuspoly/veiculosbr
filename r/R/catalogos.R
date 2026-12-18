@@ -1,16 +1,14 @@
 # Os dois catálogos FIPE que a busca pela placa pode usar, com as mesmas perguntas:
-# - "parallelum" (o primeiro): a API de fipe.R;
-# - "tabelafipe" (a reserva, para quando o primeiro falhar): a API pública do
-#   tabelafipe.info, um site independente que repete a tabela FIPE e pede para ser citado.
+# "parallelum" (o primeiro) e "tabelafipe" (a reserva, para quando o primeiro
+# falhar), as duas fontes de fipe.R, onde estão descritas.
 # A nota de semelhança é sempre a do pacote (semelhanca.R), não a do site: assim os
 # dois catálogos dão os mesmos candidatos. Mesmas regras do pacote em Python.
 
+# Os mesmos de FONTES_DO_CATALOGO (fipe.R), repetidos porque este arquivo é lido antes.
 CATALOGOS = c("parallelum", "tabelafipe")
 # O tabelafipebrasil não é consultado de novo: é o preço que a página da placa já mostrou.
 PAGINA_DA_PLACA = "tabelafipebrasil"
 CATALOGOS_PELA_PLACA = c(CATALOGOS, PAGINA_DA_PLACA)
-ENDERECO_TABELAFIPE = "https://api.tabelafipe.info/api/v1"
-FONTE_TABELAFIPE = "Tabela FIPE, dados via tabelafipe.info"
 
 validar_catalogos = function(catalogos, aceitos = CATALOGOS) {
   if (length(catalogos) == 0) {
@@ -25,18 +23,11 @@ validar_catalogos = function(catalogos, aceitos = CATALOGOS) {
 }
 
 marcas_do_catalogo = function(catalogo, tipo) {
-  if (catalogo == "parallelum") {
-    return(fipe_marcas(tipo))
-  }
-  tipo_na_api(tipo) # para com a mensagem de sempre se o tipo não existir
-  itens_do_tabelafipe(consultar_tabelafipe(paste0("/", tipo, "/marcas"))$brands)
+  fipe_marcas(tipo, fonte = catalogo)
 }
 
 modelos_do_catalogo = function(catalogo, tipo, marca) {
-  if (catalogo == "parallelum") {
-    return(fipe_modelos(tipo, marca))
-  }
-  itens_do_tabelafipe(consultar_tabelafipe(paste0("/", tipo, "/", marca, "/modelos"))$models)
+  fipe_modelos(tipo, marca, fonte = catalogo)
 }
 
 # codigo_do_ano: no Parallelum traz o combustível (2018-3); no tabelafipe.info, só o ano.
@@ -111,42 +102,11 @@ preco_do_ano = function(linhas, ano_modelo, combustivel) {
   if (nrow(linhas) == 0) {
     return(tabela_de_precos_vazia())
   }
-  data.frame(
-    codigo_fipe = linhas$codigo_fipe[1],
-    marca = linhas$brand_name[1],
-    modelo = linhas$model_name[1],
-    ano_modelo = as.integer(linhas$model_year[1]),
-    combustivel = linhas$fuel_name[1],
-    preco = as.numeric(linhas$value_cents[1]) / 100,
-    referencia = mes_da_tabela(),
-    fonte = FONTE_TABELAFIPE
-  )
+  precos_das_linhas(linhas[1, , drop = FALSE])
 }
 
 mesmo_combustivel = function(combustiveis, combustivel_do_veiculo) {
   codigo_do_veiculo = codigo_do_combustivel(combustivel_do_veiculo)
   codigos = vapply(combustiveis, codigo_do_combustivel, character(1), USE.NAMES = FALSE)
   !is.na(codigo_do_veiculo) & !is.na(codigos) & codigos == codigo_do_veiculo
-}
-
-# O site escreve "dezembro/2026"; o Parallelum, "dezembro de 2026".
-mes_da_tabela = function() {
-  mes = consultar_tabelafipe("/referencia")$label
-  if (is.null(mes)) NA_character_ else sub("/", " de ", mes, fixed = TRUE)
-}
-
-itens_do_tabelafipe = function(lista) {
-  if (length(lista) == 0) {
-    return(data.frame(codigo = character(), nome = character()))
-  }
-  data.frame(codigo = lista$slug, nome = lista$name)
-}
-
-consultar_tabelafipe = function(caminho) {
-  resposta = baixar(paste0(ENDERECO_TABELAFIPE, caminho))
-  # A API responde 404 quando a marca não tem nenhum modelo no ano pedido.
-  if (resposta$status == 404L) {
-    return(list())
-  }
-  jsonlite::fromJSON(resposta$texto, simplifyVector = TRUE)
 }

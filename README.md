@@ -25,7 +25,7 @@ vem de um lugar:
 | Faixa de letras de cada estado (`placa_uf`) | Wikipédia em inglês, ["Vehicle registration plates of Brazil"](https://en.wikipedia.org/wiki/Vehicle_registration_plates_of_Brazil), que cita o Sinesp/Senatran | coletada em 26/10/2026; vem dentro do pacote |
 | Regras de placa e de RENAVAM | as regras públicas de formato: Resolução Contran 780/2019 (placa Mercosul) e módulo 11 (RENAVAM) | escritas no código |
 | Tabela FIPE (`fipe_*`) | API pública do [Parallelum](https://fipe.parallelum.com.br), que repete a tabela de [veiculos.fipe.org.br](https://veiculos.fipe.org.br) | consultada na hora |
-| Preço FIPE na busca pela placa e pelo nome, **quando o Parallelum falha** (`catalogo_preco`) | API pública do [tabelafipe.info](https://tabelafipe.info/api-tabela-fipe), um site independente que repete a tabela FIPE | consultada na hora |
+| Tabela FIPE com `fonte = "tabelafipe"`; e o preço na busca pela placa e pelo nome, **quando o Parallelum falha** (`catalogo_preco`) | API pública do [tabelafipe.info](https://tabelafipe.info/api-tabela-fipe), um site independente que repete a tabela FIPE | consultada na hora |
 | Veículo pela placa (`fipe_por_placa`) | a página pública de placa do [tabelafipebrasil.com](https://www.tabelafipebrasil.com); e, **só quando pedida**, a busca por placa do Parallelum | consultada na hora |
 
 O cadastro da placa vem de sites que não são oficiais: se estiver errado ou desatualizado lá, vem errado aqui.
@@ -75,6 +75,7 @@ renavam_valido("94613459057")                       # TRUE
 
 fipe_preco("caminhoes", "515134-1", 2018)           # o preço de outubro/2026, com a fonte
 fipe_precos_da_marca("motos", "80", 2005)           # as 24 motos da Honda de 2005, com o código FIPE
+fipe_precos_da_marca("motos", "honda", 2005, fonte = "tabelafipe")   # as mesmas, pelo tabelafipe.info
 
 resultado = fipe_por_placa("ABC1D23")
 resultado$veiculo      # marca, modelo, ano, cor, cidade, cilindrada, passageiros, importado... e de qual site veio
@@ -116,6 +117,11 @@ O código que `fipe_modelos` devolve é o do modelo no catálogo, não o código
 `fipe_preco` pedem. Para o preço de todos os modelos de uma marca, use `fipe_precos_da_marca`: ela faz uma
 consulta por modelo (só de caminhão da VW, são 42 em 2018), então leva mais de um minuto numa marca grande e
 pesa na cota do dia. Não há função para a tabela inteira: seriam dezenas de milhares de consultas.
+
+Essas cinco funções têm o parâmetro `fonte`: `"parallelum"` (o padrão) ou `"tabelafipe"` (o tabelafipe.info,
+sem cadastro, até 60 consultas por minuto). É uma fonte por vez, e o pacote não troca sozinho, porque o código da marca e o
+do modelo mudam de uma para a outra: a Honda é `"80"` no Parallelum e `"honda"` no tabelafipe.info. O código
+FIPE e o do ano (`2018-3`) são os mesmos nas duas.
 
 ### A confiança de cada candidato
 

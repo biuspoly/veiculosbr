@@ -76,7 +76,7 @@ def test_fipe_candidatos(caso):
 
 @pytest.mark.parametrize("caso", ler_casos("fipe_precos_da_marca.json"), ids=lambda caso: caso["descricao"])
 def test_fipe_precos_da_marca(caso):
-    precos = fipe_precos_da_marca(caso["tipo"], caso["marca"], caso["ano"])
+    precos = fipe_precos_da_marca(caso["tipo"], caso["marca"], caso["ano"], fonte=caso.get("fonte", "parallelum"))
     obtidos = [{campo: getattr(preco, campo) for campo in esperado}
                for preco, esperado in zip(precos, caso["precos"])]
     assert len(precos) == len(caso["precos"])

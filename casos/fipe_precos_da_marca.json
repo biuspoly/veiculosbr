@@ -57,5 +57,30 @@
 
   {"descricao": "ano que a marca não tem: nenhum preço",
    "tipo": "motos", "marca": "80", "ano": 1950,
+   "precos": []},
+
+  {"descricao": "fonte tabelafipe: a marca pelo código de lá (suzuki), na ordem do site",
+   "tipo": "motos", "marca": "suzuki", "ano": 2005, "fonte": "tabelafipe",
+   "precos": [
+     {"codigo_fipe": "825045-6", "ano_modelo": 2005, "preco": 24629.0},
+     {"codigo_fipe": "825046-4", "ano_modelo": 2005, "preco": 20887.0},
+     {"codigo_fipe": "825003-0", "ano_modelo": 2005, "preco": 24611.0},
+     {"codigo_fipe": "825004-9", "ano_modelo": 2005, "preco": 20837.0},
+     {"codigo_fipe": "825033-2", "ano_modelo": 2005, "preco": 13509.0},
+     {"codigo_fipe": "825041-3", "ano_modelo": 2005, "preco": 27814.0},
+     {"codigo_fipe": "825034-0", "ano_modelo": 2005, "preco": 20525.0},
+     {"codigo_fipe": "825042-1", "ano_modelo": 2005, "preco": 4971.0},
+     {"codigo_fipe": "825011-1", "ano_modelo": 2005, "preco": 14615.0},
+     {"codigo_fipe": "825017-0", "ano_modelo": 2005, "preco": 34616.0},
+     {"codigo_fipe": "825013-8", "ano_modelo": 2005, "preco": 23119.0},
+     {"codigo_fipe": "825039-1", "ano_modelo": 2005, "preco": 29561.0},
+     {"codigo_fipe": "825015-4", "ano_modelo": 2005, "preco": 31461.0},
+     {"codigo_fipe": "825040-5", "ano_modelo": 2005, "preco": 7007.0},
+     {"codigo_fipe": "825018-9", "ano_modelo": 2005, "preco": 35573.0},
+     {"codigo_fipe": "825035-9", "ano_modelo": 2005, "preco": 1860.0},
+     {"codigo_fipe": "825023-5", "ano_modelo": 2005, "preco": 27340.0}]},
+
+  {"descricao": "fonte tabelafipe com o combustível no ano: flex (2005-5) não existe nas Suzuki de 2005",
+   "tipo": "motos", "marca": "suzuki", "ano": "2005-5", "fonte": "tabelafipe",
    "precos": []}
 ]

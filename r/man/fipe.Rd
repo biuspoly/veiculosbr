@@ -10,22 +10,25 @@
 \title{Tabela FIPE pelo catálogo}
 \source{
 A API pública do Parallelum (\url{https://fipe.parallelum.com.br},
-documentação em \url{https://fipe.api.br/docs/api}), que repete a tabela de
+documentação em \url{https://fipe.api.br/docs/api}) e a do tabelafipe.info
+(\url{https://tabelafipe.info/api-tabela-fipe}), que repetem a tabela de
 \url{https://veiculos.fipe.org.br}.
 }
 \usage{
-fipe_marcas(tipo)
+fipe_marcas(tipo, fonte = "parallelum")
 
-fipe_modelos(tipo, marca)
+fipe_modelos(tipo, marca, fonte = "parallelum")
 
-fipe_anos(tipo, codigo_fipe)
+fipe_anos(tipo, codigo_fipe, fonte = "parallelum")
 
-fipe_preco(tipo, codigo_fipe, ano)
+fipe_preco(tipo, codigo_fipe, ano, fonte = "parallelum")
 
-fipe_precos_da_marca(tipo, marca, ano)
+fipe_precos_da_marca(tipo, marca, ano, fonte = "parallelum")
 }
 \arguments{
 \item{tipo}{\code{"carros"}, \code{"motos"} ou \code{"caminhoes"}.}
+
+\item{fonte}{De onde vem a tabela: \code{"parallelum"} (padrão) ou \code{"tabelafipe"}.}
 
 \item{marca}{O código da marca (coluna \code{codigo} de \code{fipe_marcas()}).}
 
@@ -39,14 +42,26 @@ Um \code{data.frame}. Os de preço têm \code{codigo_fipe}, \code{marca}, \code{
 tabela) e \code{fonte}.
 }
 \description{
-Consultas à tabela da Fundação Instituto de Pesquisas Econômicas (FIPE)
-pela API pública do Parallelum. Sem token, são 500 consultas por dia; com
-o token gratuito de \url{https://fipe.api.br} na variável de ambiente
-\code{VEICULOSBR_FIPE_TOKEN}, 1.000. Entre duas consultas, o pacote espera 1,5
-segundo: o catálogo aceita até 50 por minuto. Nada é gravado em disco; a
-mesma consulta feita de novo na mesma sessão não volta à internet.
+Consultas à tabela da Fundação Instituto de Pesquisas Econômicas (FIPE),
+de uma de duas fontes (\code{fonte}):
+\itemize{
+\item \code{"parallelum"} (padrão): a API pública do Parallelum. Sem token, são 500
+consultas por dia; com o token gratuito de \url{https://fipe.api.br} na
+variável de ambiente \code{VEICULOSBR_FIPE_TOKEN}, 1.000. Aceita até 50
+consultas por minuto.
+\item \code{"tabelafipe"}: a API pública do tabelafipe.info, um site independente
+que repete a tabela FIPE. Sem cadastro, 60 consultas por minuto.
+}
 }
 \details{
+Entre duas consultas ao mesmo site, o pacote espera 1,5 segundo. Nada é
+gravado em disco; a mesma consulta feita de novo na mesma sessão não volta à
+internet.
+
+\strong{Uma fonte por vez, sem trocar sozinho:} o código da marca e o do modelo
+mudam de uma para a outra (a Honda é \code{"80"} no Parallelum e \code{"honda"} no
+tabelafipe.info), então use a mesma \code{fonte} do \code{fipe_marcas()} em diante. O
+código FIPE e o código do ano (\code{2018-3}) são os mesmos nas duas.
 \itemize{
 \item \code{fipe_marcas()}: as marcas de um tipo de veículo.
 \item \code{fipe_modelos()}: os modelos de uma marca. O \code{codigo} é o do modelo no
@@ -63,9 +78,10 @@ minuto e gasta uma boa parte da cota do dia.
 }
 \examples{
 \dontrun{
-# Vão à internet (API do Parallelum)
+# Vão à internet
 marcas = fipe_marcas("caminhoes")
 fipe_preco("caminhoes", "515134-1", 2018)
 fipe_precos_da_marca("motos", "80", 2005)
+fipe_precos_da_marca("motos", "honda", 2005, fonte = "tabelafipe")
 }
 }

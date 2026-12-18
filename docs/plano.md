@@ -33,6 +33,9 @@ O RENAVAM foi conferido contra o `brutils` em 20.000 números aleatórios, sem n
    e `fipe_precos_da_marca` (29/10/2026, a pedido do usuário): `fipe_modelos` devolve o código do modelo,
    não o FIPE, e não havia caminho público do modelo ao preço. Uma consulta por modelo; a tabela inteira
    (dezenas de milhares de consultas, para 500 por dia sem token e 1.000 com ele) continua fora.
+   Desde 18/12/2026 (usuário: "pode considerar como fonte se ele trouxer os dados também"), as cinco aceitam
+   `fonte = "tabelafipe"`. Uma fonte por vez, sem troca automática: o código da marca e do modelo é de cada
+   site ("80" e "honda"). O `catalogo_preco` nelas foi recusado pelo usuário ("não faz sentido").
 4. **FIPE pela placa**: `fipe_por_placa` (a cascata) e `fipe_candidatos` (a busca por nome parecido):
    - os códigos que a fonte da placa mostra são conferidos no catálogo, no ano-modelo do veículo;
    - sem código na fonte, entram todos os modelos da marca naquele ano a até 0,15 da nota do melhor (piso

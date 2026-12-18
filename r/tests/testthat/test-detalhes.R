@@ -161,6 +161,43 @@ test_that("cat\u00e1logo desconhecido e nenhum cat\u00e1logo respondendo", {
   )
 })
 
+test_that("fonte tabelafipe no cat\u00e1logo", {
+  marcas = fipe_marcas("motos", fonte = "tabelafipe")
+  expect_identical(nrow(marcas), 107L)
+  expect_identical(c(marcas$codigo[1], marcas$nome[1]), c("adly", "ADLY"))
+  modelos = fipe_modelos("motos", "honda", fonte = "tabelafipe")
+  expect_identical(nrow(modelos), 196L)
+  expect_identical(c(modelos$codigo[1], modelos$nome[1]), c("adv-150", "ADV 150"))
+
+  anos = fipe_anos("caminhoes", "515134-1", fonte = "tabelafipe")
+  expect_identical(nrow(anos), 9L)
+  expect_identical(anos$codigo[1:2], c("2020-3", "2019-3"))
+  expect_identical(anos$nome[1:2], c("2020 Diesel", "2019 Diesel"))
+  for (ano in list(2018, "2018-3")) {
+    precos = fipe_preco("caminhoes", "515134-1", ano, fonte = "tabelafipe")
+    expect_identical(precos$codigo_fipe, "515134-1")
+    expect_identical(precos$ano_modelo, 2018L)
+    expect_identical(precos$preco, 254079)
+    expect_identical(precos$referencia, "dezembro de 2026")
+    expect_identical(precos$fonte, "Tabela FIPE, dados via tabelafipe.info")
+  }
+  expect_identical(nrow(fipe_preco("caminhoes", "515134-1", "2018-1", fonte = "tabelafipe")), 0L)
+  expect_identical(nrow(fipe_preco("carros", "515134-1", 2018, fonte = "tabelafipe")), 0L) # o código é de caminhão
+})
+
+test_that("fonte tabelafipe com zero km", {
+  anos = fipe_anos("motos", "811171-5", fonte = "tabelafipe")
+  expect_identical(c(anos$codigo[1], anos$nome[1]), c("32000-1", "32000 Gasolina"))
+  precos = fipe_preco("motos", "811171-5", 32000, fonte = "tabelafipe")
+  expect_identical(precos$ano_modelo, 32000L)
+  expect_identical(precos$preco, 23016)
+})
+
+test_that("fonte desconhecida no cat\u00e1logo", {
+  expect_error(fipe_marcas("motos", fonte = "outra"), "fonte deve ser")
+  expect_error(fipe_preco("motos", "811171-5", 2020, fonte = c("parallelum", "tabelafipe")), "fonte deve ser")
+})
+
 test_that("fun\u00e7\u00f5es de placa aceitam vetor", {
   expect_identical(placa_valida(c("ABC1234", "x", NA)), c(TRUE, FALSE, FALSE))
   expect_identical(placa_uf(c("ABC1234", "PIA1B11")), c("PR", "PI"))

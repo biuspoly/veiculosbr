@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import veiculosbr
-from veiculosbr import fipe_candidatos, fipe_marcas, fipe_por_placa, fipe_preco, rede
+from veiculosbr import fipe_anos, fipe_candidatos, fipe_marcas, fipe_modelos, fipe_por_placa, fipe_preco, rede
 from veiculosbr.fipe import codigo_do_combustivel, valor_em_reais
 from veiculosbr.fontes_placa import (
     _cilindrada,
@@ -169,6 +169,37 @@ def test_catalogo_desconhecido_e_nenhum_catalogo_respondendo():
         fipe_candidatos("motos", "HONDA", "BIZ", 2020, catalogo_preco=[])
     with pytest.raises(ErroDeConsulta):
         fipe_candidatos("motos", "HONDA", "BIZ", 1999, catalogo_preco=["parallelum", "tabelafipe"])
+
+
+def test_fonte_tabelafipe_no_catalogo():
+    marcas = fipe_marcas("motos", fonte="tabelafipe")
+    assert (len(marcas), marcas[0].codigo, marcas[0].nome) == (107, "adly", "ADLY")
+    modelos = fipe_modelos("motos", "honda", fonte="tabelafipe")
+    assert (len(modelos), modelos[0].codigo, modelos[0].nome) == (196, "adv-150", "ADV 150")
+
+    anos = fipe_anos("caminhoes", "515134-1", fonte="tabelafipe")
+    assert [(ano.codigo, ano.nome) for ano in anos[:2]] == [("2020-3", "2020 Diesel"), ("2019-3", "2019 Diesel")]
+    assert len(anos) == 9
+    for ano in (2018, "2018-3"):
+        precos = fipe_preco("caminhoes", "515134-1", ano, fonte="tabelafipe")
+        assert [(preco.codigo_fipe, preco.ano_modelo, preco.preco) for preco in precos] == [("515134-1", 2018, 254079.0)]
+        assert (precos[0].referencia, precos[0].fonte) == ("dezembro de 2026", "Tabela FIPE, dados via tabelafipe.info")
+    assert fipe_preco("caminhoes", "515134-1", "2018-1", fonte="tabelafipe") == []
+    assert fipe_preco("carros", "515134-1", 2018, fonte="tabelafipe") == []  # o código é de caminhão
+
+
+def test_fonte_tabelafipe_com_zero_km():
+    anos = fipe_anos("motos", "811171-5", fonte="tabelafipe")
+    assert (anos[0].codigo, anos[0].nome) == ("32000-1", "32000 Gasolina")
+    precos = fipe_preco("motos", "811171-5", 32000, fonte="tabelafipe")
+    assert [(preco.ano_modelo, preco.preco) for preco in precos] == [(32000, 23016.0)]
+
+
+def test_fonte_desconhecida_no_catalogo():
+    with pytest.raises(ValueError, match="fonte deve ser"):
+        fipe_marcas("motos", fonte="outra")
+    with pytest.raises(ValueError, match="fonte deve ser"):
+        fipe_preco("motos", "811171-5", 2020, fonte=["parallelum", "tabelafipe"])
 
 
 def test_tudo_exportado_existe():

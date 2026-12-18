@@ -15,7 +15,7 @@
 #' | Faixa de letras de cada estado ([placa_uf()]) | Wikipédia em inglês, "Vehicle registration plates of Brazil", que cita o Sinesp/Senatran | coletada em 26/10/2026, vem dentro do pacote |
 #' | Regras de placa e de RENAVAM | as regras públicas de formato (Resolução Contran 780/2019; módulo 11 do RENAVAM) | escritas no código |
 #' | Tabela FIPE ([fipe_preco()] e afins) | API pública do Parallelum (<https://fipe.parallelum.com.br>), que repete a tabela de <https://veiculos.fipe.org.br> | consultada na hora |
-#' | Preço FIPE na busca pela placa e pelo nome, quando o Parallelum falha (`catalogo_preco`) | API pública do tabelafipe.info (<https://tabelafipe.info/api-tabela-fipe>), um site independente que repete a tabela FIPE | consultada na hora |
+#' | Tabela FIPE com `fonte = "tabelafipe"`; e o preço na busca pela placa e pelo nome, quando o Parallelum falha (`catalogo_preco`) | API pública do tabelafipe.info (<https://tabelafipe.info/api-tabela-fipe>), um site independente que repete a tabela FIPE | consultada na hora |
 #' | Veículo pela placa ([fipe_por_placa()]) | página pública <https://www.tabelafipebrasil.com/placa/>; e, só quando pedida, a busca por placa do Parallelum | consultada na hora |
 #'
 #' O cadastro da placa vem de sites que não são oficiais: se estiver errado ou
