@@ -44,7 +44,10 @@ do cadastro: Motocicleta, Automóvel...), \code{especie} (Passageiro, Carga...),
 escreve, porque ele não diz a unidade), \code{importado} e \code{final_do_chassi};
 o que a fonte não mostra fica \code{NA}), \code{candidatos} (\code{data.frame} com \code{codigo_fipe}, \code{modelo_fipe},
 \code{ano_modelo}, \code{combustivel}, \code{preco}, \code{referencia}, \code{semelhanca},
-\code{confianca}, \code{origem} e \code{conferido_no_catalogo}), \code{avisos} e \code{falhas}.
+\code{confianca}, \code{origem} e \code{conferido_no_catalogo}), \code{ipva} (\code{data.frame}
+com \code{ano}, \code{uf}, \code{estado}, \code{valor_venal}, \code{aliquota} (em \%), \code{valor_ipva},
+\code{estado_da_placa} e \code{fonte}, na ordem do site; vazio quando a página não
+mostra), \code{avisos} e \code{falhas}.
 }
 \description{
 O caminho:
@@ -88,6 +91,14 @@ ano-modelo do veículo;
 \item \code{"media"}: a fonte indicou mais de um código, ou não deu para conferir;
 \item \code{"baixa"}: o código veio da busca por semelhança no catálogo.
 }
+
+\strong{IPVA.} A página do tabelafipebrasil mostra o IPVA estimado do veículo em
+cada estado: o valor venal (cada estado tem a sua tabela) vezes a alíquota.
+O IPVA não muda com a placa, e sim com o modelo, o ano e o estado do
+registro; só o deste último vale para o veículo (\code{estado_da_placa}). Isenção
+(por idade, PcD, táxi...) e desconto à vista não entram. Nem todo estado
+aparece (em dezembro de 2026 faltavam Alagoas, Ceará, Mato Grosso e
+Rondônia), e a busca do Parallelum não traz IPVA.
 }
 \examples{
 \dontrun{
@@ -95,6 +106,7 @@ ano-modelo do veículo;
 resultado = fipe_por_placa("ABC1D23")
 resultado$veiculo
 resultado$candidatos
+resultado$ipva[resultado$ipva$estado_da_placa, ]
 resultado$avisos
 }
 }

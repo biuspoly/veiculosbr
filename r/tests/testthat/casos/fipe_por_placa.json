@@ -5,6 +5,7 @@
    "candidatos": [
      {"codigo_fipe": "811019-0", "ano_modelo": 2003, "preco": 7191.0, "confianca": "alta",
       "conferido_no_catalogo": true, "referencia": "outubro de 2026"}],
+   "ipva": [],
    "aviso_contem": ["pode estar errada"]},
 
   {"descricao": "sem conferir, o preço é o da página e a confiança cai para media",
@@ -52,6 +53,25 @@
      {"codigo_fipe": "811019-0", "ano_modelo": 2003, "preco": 7191.0, "confianca": "alta",
       "conferido_no_catalogo": true, "referencia": "outubro de 2026"}],
    "aviso_contem": ["pode estar errada"]},
+
+  {"descricao": "o IPVA de cada estado, na ordem do site, com o estado da placa marcado",
+   "placa": "ZZH1A23", "fontes": ["tabelafipebrasil"], "conferir": false,
+   "encontrou": true, "marca": "Honda", "ano_modelo_do_veiculo": 2003,
+   "candidatos": [
+     {"codigo_fipe": "811019-0", "ano_modelo": 2003, "preco": 7191.0, "confianca": "media",
+      "conferido_no_catalogo": false, "referencia": null}],
+   "ipva": [
+     {"ano": 2027, "uf": "PR", "estado": "Paraná", "valor_venal": 7050.0, "aliquota": 0.0, "valor_ipva": 0.0,
+      "estado_da_placa": false},
+     {"ano": 2027, "uf": "SP", "estado": "São Paulo", "valor_venal": 7100.0, "aliquota": 2.0, "valor_ipva": 142.0,
+      "estado_da_placa": true},
+     {"ano": 2027, "uf": "GO", "estado": "Goiás", "valor_venal": 7150.0, "aliquota": 3.0, "valor_ipva": 214.5,
+      "estado_da_placa": false},
+     {"ano": 2026, "uf": "ES", "estado": "Espírito Santo", "valor_venal": 7000.0, "aliquota": 1.0,
+      "valor_ipva": 70.0, "estado_da_placa": false},
+     {"ano": 2026, "uf": "RS", "estado": "Rio Grande do Sul", "valor_venal": 7020.0, "aliquota": 2.0,
+      "valor_ipva": 140.4, "estado_da_placa": false}],
+   "aviso_contem": ["IPVA estimado pelo tabelafipebrasil.com"]},
 
   {"descricao": "a ficha sumiu da página: o veículo sai da frase de resumo da placa",
    "placa": "ZZJ2B34", "fontes": ["tabelafipebrasil"], "conferir": false,

@@ -3,8 +3,9 @@
 O site troca a marcação de tempos em tempos (em dezembro de 2026 os rótulos
 passaram de <td> para <th>, e a tabela de preços virou lista). As palavras que
 ele mostra mudam bem menos, então tudo é achado por elas: a ficha pelos rótulos
-("Marca", "Modelo"...), o preço pelo formato do código FIPE (000000-0) e, se a
-ficha sumir, o veículo pela frase que começa com a própria placa.
+("Marca", "Modelo"...), o preço pelo formato do código FIPE (000000-0), o IPVA
+pelo nome do estado depois do título "IPVA 2026" e, se a ficha sumir, o veículo
+pela frase que começa com a própria placa.
 """
 
 from __future__ import annotations
@@ -42,6 +43,21 @@ ANO = r"(?:19|20)[0-9]{2}"
 CODIGO_FIPE = r"(?<![0-9])[0-9]{6}-[0-9](?![0-9])"
 PRECO = r"R\$ ?[0-9][0-9.,]*"
 MAXIMO_DE_TEXTOS_ATE_O_PRECO = 4
+
+# Como o site escreve o estado na tabela de IPVA, sem acento e em maiúsculas.
+UF_DO_ESTADO = {
+    "ACRE": "AC", "ALAGOAS": "AL", "AMAPA": "AP", "AMAZONAS": "AM", "BAHIA": "BA", "CEARA": "CE",
+    "DISTRITO FEDERAL": "DF", "ESPIRITO SANTO": "ES", "GOIAS": "GO", "MARANHAO": "MA",
+    "MATO GROSSO": "MT", "MATO GROSSO DO SUL": "MS", "MINAS GERAIS": "MG", "PARA": "PA",
+    "PARAIBA": "PB", "PARANA": "PR", "PERNAMBUCO": "PE", "PIAUI": "PI", "RIO DE JANEIRO": "RJ",
+    "RIO GRANDE DO NORTE": "RN", "RIO GRANDE DO SUL": "RS", "RONDONIA": "RO", "RORAIMA": "RR",
+    "SANTA CATARINA": "SC", "SAO PAULO": "SP", "SERGIPE": "SE", "TOCANTINS": "TO",
+}
+TITULO_DA_TABELA_DE_IPVA = rf"IPVA ({ANO})"
+# O que vem depois do nome do estado: valor venal, alíquota e IPVA ("R$ 17.309,00 2,00 % R$ 346,18").
+LINHA_DA_TABELA_DE_IPVA = (r"(?:R\$ ?)?([0-9][0-9.]*,[0-9]{2}) ([0-9]{1,2}(?:,[0-9]+)?) ?% "
+                           r"(?:R\$ ?)?([0-9][0-9.]*,[0-9]{2})")
+MAXIMO_DE_TEXTOS_NA_LINHA_DO_IPVA = 6
 
 
 def textos_da_pagina(pagina) -> list[str]:
@@ -161,6 +177,31 @@ def _mais_parecido_com_o_modelo(textos: list[str], marca, modelo) -> str | None:
     candidatos = [texto for texto in textos
                   if _rotulo(texto) != _rotulo(marca) and not re.fullmatch(ANO, texto)]
     return max(candidatos, key=lambda texto: semelhanca(modelo, texto), default=None)
+
+
+def ler_ipva(textos: list[str]) -> list[tuple[int, str, str, float | None, float | None, float | None]]:
+    """(ano, uf, estado, valor venal, alíquota em %, IPVA) de cada estado das tabelas "IPVA 2026", "IPVA 2027"...
+
+    O estado só conta depois de um desses títulos: antes, o nome dele aparece em frases e menus.
+    """
+    linhas = []
+    ano_da_tabela = None
+    for posicao, texto in enumerate(textos):
+        rotulo = _rotulo(texto)
+        titulo = re.fullmatch(TITULO_DA_TABELA_DE_IPVA, rotulo)
+        if titulo:
+            ano_da_tabela = int(titulo[1])
+            continue
+        uf = UF_DO_ESTADO.get(rotulo)
+        ja_lido = any(linha[0] == ano_da_tabela and linha[1] == uf for linha in linhas)
+        if ano_da_tabela is None or uf is None or ja_lido:
+            continue
+        seguintes = " ".join(textos[posicao + 1:posicao + 1 + MAXIMO_DE_TEXTOS_NA_LINHA_DO_IPVA])
+        valores = re.match(LINHA_DA_TABELA_DE_IPVA, seguintes)
+        if valores:
+            linhas.append((ano_da_tabela, uf, texto, valor_em_reais(valores[1]), valor_em_reais(valores[2]),
+                           valor_em_reais(valores[3])))
+    return linhas
 
 
 def pagina_cita_a_placa(placa: str, html: str) -> bool:

@@ -56,6 +56,12 @@ def test_fipe_por_placa(caso):
     assert len(resultado.candidatos) == len(caso["candidatos"])
     assert obtidos == caso["candidatos"]
 
+    if "ipva" in caso:
+        ipva_obtido = [{campo: getattr(linha, campo) for campo in esperado}
+                       for linha, esperado in zip(resultado.ipva, caso["ipva"])]
+        assert len(resultado.ipva) == len(caso["ipva"])
+        assert ipva_obtido == caso["ipva"]
+
     todos_os_avisos = " | ".join(resultado.avisos)
     for trecho in caso["aviso_contem"]:
         assert trecho in todos_os_avisos

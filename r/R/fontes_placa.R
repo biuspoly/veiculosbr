@@ -17,7 +17,7 @@ FONTES_DE_PLACA = c("tabelafipebrasil", "parallelum")
 
 # Tenta as fontes na ordem e para na primeira que achar a placa. Devolve
 # veiculo (NULL se nenhuma achou), fipe (os códigos que a fonte mostrou),
-# avisos e falhas. As fontes estão descritas em ?fipe_por_placa.
+# ipva (o de cada estado, se a página mostrou), avisos e falhas. As fontes estão descritas em ?fipe_por_placa.
 placa_consultar = function(placa, fontes = "tabelafipebrasil") {
   if (length(placa) != 1 || !placa_valida(placa)) {
     stop("Placa inv\u00e1lida: ", placa, call. = FALSE)
@@ -48,7 +48,7 @@ placa_consultar = function(placa, fontes = "tabelafipebrasil") {
     }
     falhas = c(falhas, paste0(nome_da_fonte, ": ", TEXTO_PLACA_NAO_ENCONTRADA))
   }
-  list(veiculo = NULL, fipe = fipe_da_fonte_vazio(), avisos = avisos, falhas = falhas)
+  list(veiculo = NULL, fipe = fipe_da_fonte_vazio(), avisos = avisos, falhas = falhas, ipva = ipva_vazio())
 }
 
 consultar_tabelafipebrasil = function(placa) {
@@ -99,7 +99,8 @@ ler_pagina_tabelafipebrasil = function(placa, html) {
     final_do_chassi = final_do_chassi(campos[["chassi"]])
   )
   fipe = ler_codigos_fipe(textos, veiculo$marca, veiculo$modelo)
-  list(veiculo = veiculo, fipe = fipe, avisos = avisos, falhas = character())
+  ipva = montar_ipva(ler_ipva(textos), veiculo$uf)
+  list(veiculo = veiculo, fipe = fipe, avisos = avisos, falhas = character(), ipva = ipva)
 }
 
 consultar_parallelum = function(placa) {
@@ -113,7 +114,9 @@ consultar_parallelum = function(placa) {
   restantes = resposta$cabecalhos[nomes_dos_cabecalhos == "x-plate-quota-remaining"]
   if (length(restantes) > 0) {
     if (is.null(consulta)) {
-      consulta = list(veiculo = NULL, fipe = fipe_da_fonte_vazio(), avisos = character(), falhas = character())
+      consulta = list(
+        veiculo = NULL, fipe = fipe_da_fonte_vazio(), avisos = character(), falhas = character(), ipva = ipva_vazio()
+      )
     }
     consulta$avisos = c(consulta$avisos, paste0("Parallelum: restam ", restantes[[1]], " consultas de placa neste m\u00eas."))
   }
@@ -146,7 +149,7 @@ ler_resposta_parallelum = function(placa, texto_json) {
   } else {
     fipe = data.frame(codigo_fipe = precos_da_api$codeFipe, modelo = precos_da_api$model, preco = valor_em_reais(precos_da_api$price))
   }
-  list(veiculo = veiculo, fipe = fipe, avisos = character(), falhas = character())
+  list(veiculo = veiculo, fipe = fipe, avisos = character(), falhas = character(), ipva = ipva_vazio())
 }
 
 # Campo que a fonte não mostra fica NA. segmento é o tipo do cadastro (Motocicleta, Automóvel...);
@@ -179,6 +182,29 @@ montar_veiculo = function(placa, fonte, marca = NULL, modelo = NULL, ano_fabrica
 
 fipe_da_fonte_vazio = function() {
   data.frame(codigo_fipe = character(), modelo = character(), preco = numeric())
+}
+
+# O IPVA de cada estado como a página da placa mostrou: valor_venal vezes aliquota (em %). É estimativa:
+# isenção (por idade, PcD, táxi...) e desconto à vista não entram. estado_da_placa diz se é o estado onde
+# o veículo está registrado, o único que vale para ele.
+montar_ipva = function(linhas, uf_da_placa) {
+  if (texto_vazio(uf_da_placa)) {
+    uf_da_placa = ""
+  }
+  data.frame(
+    ano = linhas$ano,
+    uf = linhas$uf,
+    estado = linhas$estado,
+    valor_venal = linhas$valor_venal,
+    aliquota = linhas$aliquota,
+    valor_ipva = linhas$valor_ipva,
+    estado_da_placa = linhas$uf == toupper(uf_da_placa),
+    fonte = rep(FONTE_TABELAFIPEBRASIL, nrow(linhas))
+  )
+}
+
+ipva_vazio = function() {
+  montar_ipva(ler_ipva(character()), NA_character_)
 }
 
 texto_vazio = function(texto) {

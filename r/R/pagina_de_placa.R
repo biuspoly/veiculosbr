@@ -3,8 +3,9 @@
 # O site troca a marcação de tempos em tempos (em dezembro de 2026 os rótulos
 # passaram de <td> para <th>, e a tabela de preços virou lista). As palavras que
 # ele mostra mudam bem menos, então tudo é achado por elas: a ficha pelos rótulos
-# ("Marca", "Modelo"...), o preço pelo formato do código FIPE (000000-0) e, se a
-# ficha sumir, o veículo pela frase que começa com a própria placa.
+# ("Marca", "Modelo"...), o preço pelo formato do código FIPE (000000-0), o IPVA
+# pelo nome do estado depois do título "IPVA 2026" e, se a ficha sumir, o veículo
+# pela frase que começa com a própria placa.
 
 # Nome novo no site: acrescentar aqui. Vale o primeiro da lista que aparecer na ficha.
 ROTULOS_DO_CAMPO = list(
@@ -33,6 +34,23 @@ ANO = "(?:19|20)[0-9]{2}"
 CODIGO_FIPE = "(?<![0-9])[0-9]{6}-[0-9](?![0-9])"
 PRECO = "R\\$ ?[0-9][0-9.,]*"
 MAXIMO_DE_TEXTOS_ATE_O_PRECO = 4
+
+# Como o site escreve o estado na tabela de IPVA, sem acento e em maiúsculas.
+UF_DO_ESTADO = c(
+  "ACRE" = "AC", "ALAGOAS" = "AL", "AMAPA" = "AP", "AMAZONAS" = "AM", "BAHIA" = "BA", "CEARA" = "CE",
+  "DISTRITO FEDERAL" = "DF", "ESPIRITO SANTO" = "ES", "GOIAS" = "GO", "MARANHAO" = "MA",
+  "MATO GROSSO" = "MT", "MATO GROSSO DO SUL" = "MS", "MINAS GERAIS" = "MG", "PARA" = "PA",
+  "PARAIBA" = "PB", "PARANA" = "PR", "PERNAMBUCO" = "PE", "PIAUI" = "PI", "RIO DE JANEIRO" = "RJ",
+  "RIO GRANDE DO NORTE" = "RN", "RIO GRANDE DO SUL" = "RS", "RONDONIA" = "RO", "RORAIMA" = "RR",
+  "SANTA CATARINA" = "SC", "SAO PAULO" = "SP", "SERGIPE" = "SE", "TOCANTINS" = "TO"
+)
+TITULO_DA_TABELA_DE_IPVA = paste0("^IPVA (", ANO, ")$")
+# O que vem depois do nome do estado: valor venal, alíquota e IPVA ("R$ 17.309,00 2,00 % R$ 346,18").
+LINHA_DA_TABELA_DE_IPVA = paste0(
+  "^(?:R\\$ ?)?([0-9][0-9.]*,[0-9]{2}) ([0-9]{1,2}(?:,[0-9]+)?) ?% ",
+  "(?:R\\$ ?)?([0-9][0-9.]*,[0-9]{2})"
+)
+MAXIMO_DE_TEXTOS_NA_LINHA_DO_IPVA = 6
 
 # O que o site escreve em "Segmento" (até 2026) e em "Tipo Veiculo" (os tipos do cadastro do Senatran).
 TIPO_PELO_SEGMENTO = c(
@@ -189,6 +207,53 @@ mais_parecido_com_o_modelo = function(textos, marca, modelo) {
   rotulos = vapply(textos, rotulo_do_texto, character(1), USE.NAMES = FALSE)
   candidatos = textos[rotulos != rotulo_do_texto(marca) & !grepl(paste0("^", ANO, "$"), textos, perl = TRUE)]
   if (length(candidatos) == 0) NA_character_ else candidatos[which.max(semelhanca(modelo, candidatos))]
+}
+
+# Ano, UF, estado, valor venal, alíquota (em %) e IPVA de cada estado das tabelas "IPVA 2026",
+# "IPVA 2027"... O estado só conta depois de um desses títulos: antes, o nome dele aparece em frases e menus.
+ler_ipva = function(textos) {
+  anos = integer()
+  ufs = character()
+  estados = character()
+  valores_venais = numeric()
+  aliquotas = numeric()
+  valores_do_ipva = numeric()
+  ano_da_tabela = NA_integer_
+  for (posicao in seq_along(textos)) {
+    rotulo = rotulo_do_texto(textos[posicao])
+    titulo = partes_do_texto(TITULO_DA_TABELA_DE_IPVA, rotulo)
+    if (length(titulo) > 0) {
+      ano_da_tabela = as.integer(titulo[2])
+      next
+    }
+    if (is.na(ano_da_tabela) || !(rotulo %in% names(UF_DO_ESTADO))) {
+      next
+    }
+    uf = unname(UF_DO_ESTADO[rotulo])
+    if (any(anos == ano_da_tabela & ufs == uf)) {
+      next
+    }
+    ultimo = min(posicao + MAXIMO_DE_TEXTOS_NA_LINHA_DO_IPVA, length(textos))
+    if (posicao < length(textos)) {
+      seguintes = paste(textos[(posicao + 1):ultimo], collapse = " ")
+    } else {
+      seguintes = ""
+    }
+    valores = partes_do_texto(LINHA_DA_TABELA_DE_IPVA, seguintes)
+    if (length(valores) == 0) {
+      next
+    }
+    anos = c(anos, ano_da_tabela)
+    ufs = c(ufs, uf)
+    estados = c(estados, textos[posicao])
+    valores_venais = c(valores_venais, valor_em_reais(valores[2]))
+    aliquotas = c(aliquotas, valor_em_reais(valores[3]))
+    valores_do_ipva = c(valores_do_ipva, valor_em_reais(valores[4]))
+  }
+  data.frame(
+    ano = anos, uf = ufs, estado = estados, valor_venal = valores_venais, aliquota = aliquotas,
+    valor_ipva = valores_do_ipva
+  )
 }
 
 # A página é mesmo desta placa? Vale também o outro formato (ABC1234 e ABC1C34 são a mesma).

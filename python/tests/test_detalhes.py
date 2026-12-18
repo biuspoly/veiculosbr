@@ -8,6 +8,7 @@ import pytest
 import veiculosbr
 from veiculosbr import fipe_anos, fipe_candidatos, fipe_marcas, fipe_modelos, fipe_por_placa, fipe_preco, rede
 from veiculosbr.fipe import codigo_do_combustivel, valor_em_reais
+from veiculosbr.fipe_placa import AVISO_IPVA, _avisos_do_ipva
 from veiculosbr.fontes_placa import (
     _cilindrada,
     _importado,
@@ -109,6 +110,36 @@ def test_marcacao_de_dezembro_de_2026():
     assert (veiculo.especie, veiculo.cilindrada, veiculo.passageiros) == ("Passageiro", 125, 2)
     assert (veiculo.peso_bruto_total, veiculo.importado) == ("29", False)
     assert [fipe.modelo for fipe in consulta.fipe] == ["CG 125 CARGO/ CARGO KS/125i CARGO"]
+
+
+FICHA_COM_IPVA = (
+    "<html><body><h1>ZZE-5F67</h1><p>Marca: Honda</p><p>Modelo: BIZ 125</p>"
+    "<dl><dt>Ano Modelo</dt><dd>2020</dd><dt>UF</dt><dd>AL</dd></dl>"
+    "<p>Não há IPVA desta moto em Alagoas.</p><p>Bahia</p><p>R$ 1,00 1,00 % R$ 0,01</p>"
+    "<h3>IPVA 2026</h3><table><tr><th>Bahia</th><td>R$ 9.000,00</td><td>1,00 %</td><td>R$ 90,00</td></tr>"
+    "<tr><th>Bahia</th><td>R$ 2,00</td><td>1,00 %</td><td>R$ 0,02</td></tr>"
+    "<tr><th>Sergipe</th><td>sem dado</td></tr></table>"
+    "<h3>IPVA 2027</h3><table><tr><th>Bahia</th><td>R$ 9.100,00</td><td>1,5 %</td><td>R$ 136,50</td></tr>"
+    "</table></body></html>"
+)
+
+
+def test_ipva_so_depois_do_titulo_e_um_por_estado_e_ano():
+    ipva = ler_pagina_tabelafipebrasil("ZZE5F67", FICHA_COM_IPVA).ipva
+    assert [(linha.ano, linha.uf, linha.estado, linha.valor_venal, linha.aliquota, linha.valor_ipva)
+            for linha in ipva] == [(2026, "BA", "Bahia", 9000.0, 1.0, 90.0),
+                                   (2027, "BA", "Bahia", 9100.0, 1.5, 136.5)]
+    assert not any(linha.estado_da_placa for linha in ipva)
+    assert ipva[0].fonte.startswith("tabelafipebrasil.com")
+
+
+def test_avisos_do_ipva():
+    ipva = ler_pagina_tabelafipebrasil("ZZE5F67", FICHA_COM_IPVA).ipva
+    assert _avisos_do_ipva(ipva, "AL") == [
+        AVISO_IPVA, "A página não mostra o IPVA do estado da placa (AL), só o dos outros estados."]
+    assert _avisos_do_ipva(ipva, None) == [AVISO_IPVA]
+    assert _avisos_do_ipva([], "AL") == []
+    assert ler_resposta_parallelum("ZZF6G78", '{"brand": "HONDA"}').ipva == []
 
 
 def test_campos_que_a_pagina_nao_mostra_ficam_vazios():

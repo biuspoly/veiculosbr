@@ -21,6 +21,7 @@ direto na fonte.} Cada informação vem de um lugar:\tabular{lll}{
    Tabela FIPE (\code{\link[=fipe_preco]{fipe_preco()}} e afins) \tab API pública do Parallelum (\url{https://fipe.parallelum.com.br}), que repete a tabela de \url{https://veiculos.fipe.org.br} \tab consultada na hora \cr
    Tabela FIPE com \code{fonte = "tabelafipe"}; e o preço na busca pela placa e pelo nome, quando o Parallelum falha (\code{catalogo_preco}) \tab API pública do tabelafipe.info (\url{https://tabelafipe.info/api-tabela-fipe}), um site independente que repete a tabela FIPE \tab consultada na hora \cr
    Veículo pela placa (\code{\link[=fipe_por_placa]{fipe_por_placa()}}) \tab página pública \url{https://www.tabelafipebrasil.com/placa/}; e, só quando pedida, a busca por placa do Parallelum \tab consultada na hora \cr
+   IPVA estimado em cada estado (\code{ipva} de \code{\link[=fipe_por_placa]{fipe_por_placa()}}) \tab a mesma página de placa do tabelafipebrasil.com, que mostra o valor venal e a alíquota de cada estado \tab consultada na hora \cr
 }
 
 

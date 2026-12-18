@@ -90,6 +90,39 @@ test_that("marca\u00e7\u00e3o de dezembro de 2026", {
   expect_identical(consulta$fipe$modelo, "CG 125 CARGO/ CARGO KS/125i CARGO")
 })
 
+FICHA_COM_IPVA = paste0(
+  "<html><body><h1>ZZE-5F67</h1><p>Marca: Honda</p><p>Modelo: BIZ 125</p>",
+  "<dl><dt>Ano Modelo</dt><dd>2020</dd><dt>UF</dt><dd>AL</dd></dl>",
+  "<p>N\u00e3o h\u00e1 IPVA desta moto em Alagoas.</p><p>Bahia</p><p>R$ 1,00 1,00 % R$ 0,01</p>",
+  "<h3>IPVA 2026</h3><table><tr><th>Bahia</th><td>R$ 9.000,00</td><td>1,00 %</td><td>R$ 90,00</td></tr>",
+  "<tr><th>Bahia</th><td>R$ 2,00</td><td>1,00 %</td><td>R$ 0,02</td></tr>",
+  "<tr><th>Sergipe</th><td>sem dado</td></tr></table>",
+  "<h3>IPVA 2027</h3><table><tr><th>Bahia</th><td>R$ 9.100,00</td><td>1,5 %</td><td>R$ 136,50</td></tr>",
+  "</table></body></html>"
+)
+
+test_that("IPVA s\u00f3 depois do t\u00edtulo, e um por estado e ano", {
+  ipva = ler_pagina_tabelafipebrasil("ZZE5F67", FICHA_COM_IPVA)$ipva
+  expect_identical(ipva$ano, c(2026L, 2027L))
+  expect_identical(ipva$uf, c("BA", "BA"))
+  expect_identical(ipva$estado, c("Bahia", "Bahia"))
+  expect_identical(ipva$valor_venal, c(9000, 9100))
+  expect_identical(ipva$aliquota, c(1, 1.5))
+  expect_identical(ipva$valor_ipva, c(90, 136.5))
+  expect_identical(ipva$estado_da_placa, c(FALSE, FALSE))
+  expect_true(all(startsWith(ipva$fonte, "tabelafipebrasil.com")))
+})
+
+test_that("avisos do IPVA", {
+  ipva = ler_pagina_tabelafipebrasil("ZZE5F67", FICHA_COM_IPVA)$ipva
+  expect_identical(avisos_do_ipva(ipva, "AL"), c(
+    AVISO_IPVA, "A p\u00e1gina n\u00e3o mostra o IPVA do estado da placa (AL), s\u00f3 o dos outros estados."
+  ))
+  expect_identical(avisos_do_ipva(ipva, NA_character_), AVISO_IPVA)
+  expect_identical(avisos_do_ipva(ipva_vazio(), "AL"), character())
+  expect_identical(nrow(ler_resposta_parallelum("ZZF6G78", '{"brand": "HONDA"}')$ipva), 0L)
+})
+
 test_that("campos que a p\u00e1gina n\u00e3o mostra ficam vazios", {
   veiculo = placa_consultar("ZZL4D56")$veiculo
   expect_identical(veiculo$cor, "Branca")

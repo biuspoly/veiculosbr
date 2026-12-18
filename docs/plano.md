@@ -65,9 +65,15 @@ O tabelafipebrasil e o Parallelum devolveram o mesmo veículo (mesmo final de ch
 Desde 18/12/2026 (pedido do usuário: "tudo o que conseguir coletar informando placa"), a ficha da página também
 dá `especie`, `cilindrada`, `passageiros`, `peso_bruto_total` e `importado`; antes esses rótulos eram lidos
 só para não confundir campo vazio com o rótulo seguinte. O peso fica como texto: o site não diz a unidade (uma
-moto aparece com "29"). A mesma página mostra o IPVA de 23 estados (valor venal, alíquota e imposto),
-**ainda não lido**: falta ver, numa placa de estado coberto, como vem o bloco "IPVA desta moto" (na de
-Alagoas ele diz que não há detalhes).
+moto aparece com "29").
+
+Também desde 18/12/2026 (usuário: "sim", sobre ler o IPVA), `fipe_por_placa` devolve `ipva`: a tabela "O mesmo
+IPVA nos outros estados" da página (23 estados em dezembro de 2026, separados por ano: "IPVA 2027", "IPVA
+2026"), com valor venal, alíquota e imposto, e `estado_da_placa` marcando o do registro. É lida pelo nome do
+estado depois do título "IPVA <ano>". O bloco "IPVA desta moto", que vem antes, **não** é lido: na placa de
+Alagoas ele diz que não há detalhes, e falta ver como ele vem numa placa de estado coberto (a tabela já traz
+o mesmo número). O IPVA não depende da placa, e sim de modelo, ano e estado; o pacote avisa que é estimativa
+(sem isenção nem desconto).
 
 Regras de toda fonte lida: o robô se identifica, espera entre consultas ao mesmo site (3 s no tabelafipebrasil;
 1,5 s no Parallelum, que em 29/10/2026 respondia `x-throttle-limit: 50` por minuto) e fica 10 minutos

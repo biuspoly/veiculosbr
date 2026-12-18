@@ -1,7 +1,7 @@
 """Consulta pela linha de comando: python -m veiculosbr PLACA [PLACA ...]
 
 Mostra tudo o que o pacote sabe da placa: formato, estado de origem, o veículo
-pela fonte e os candidatos FIPE, com o aviso de que pode haver erro.
+pela fonte, os candidatos FIPE e o IPVA estimado, com o aviso de que pode haver erro.
 """
 
 from __future__ import annotations
@@ -29,16 +29,24 @@ def mostrar_placa(placa: str) -> None:
             if campo != "placa":
                 print(f"{campo + ':':<21}{valor if valor is not None else '-'}")
     for numero, candidato in enumerate(resultado.candidatos, start=1):
-        preco = "sem preço" if candidato.preco is None else (
-            f"R$ {candidato.preco:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."))
         print(f"FIPE {numero}: {candidato.codigo_fipe}  {candidato.modelo_fipe}  {candidato.ano_modelo}  "
-              f"{preco}  ({candidato.referencia or 'mês não informado'}; confiança {candidato.confianca}; "
-              f"semelhança {candidato.semelhanca})")
+              f"{em_reais(candidato.preco)}  ({candidato.referencia or 'mês não informado'}; "
+              f"confiança {candidato.confianca}; semelhança {candidato.semelhanca})")
+    for linha in resultado.ipva:
+        estado_da_placa = "  <- estado da placa" if linha.estado_da_placa else ""
+        print(f"IPVA {linha.ano} {linha.uf}: {em_reais(linha.valor_ipva)}  ({linha.aliquota:g}% de "
+              f"{em_reais(linha.valor_venal)}){estado_da_placa}")
     for aviso in resultado.avisos:
         print(f"aviso: {aviso}")
     for falha in resultado.falhas:
         print(f"falha: {falha}")
     print()
+
+
+def em_reais(valor) -> str:
+    if valor is None:
+        return "sem preço"
+    return f"R$ {valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def principal() -> None:

@@ -3,7 +3,7 @@
 - tabelafipebrasil (padrão): a página pública https://www.tabelafipebrasil.com/placa/<placa>.
   O pacote espera 3 s entre consultas e, se o site recusar (limite de
   consultas), fica 10 minutos sem consultá-lo. A leitura da página está em
-  pagina_de_placa.py.
+  pagina_de_placa.py. A mesma página traz o IPVA estimado em cada estado.
 - parallelum (só quando pedida): a busca por placa da API do Parallelum, em
   teste ("Alpha"). A cota é de 5 consultas por mês sem token e 10 com o token
   gratuito (VEICULOSBR_FIPE_TOKEN); o pacote avisa quantas sobraram.
@@ -26,6 +26,7 @@ from .pagina_de_placa import (
     ano_do_texto,
     ler_codigos_fipe,
     ler_ficha,
+    ler_ipva,
     ler_resumo_da_placa,
     pagina_cita_a_placa,
     pagina_diz_que_nao_achou,
@@ -86,11 +87,33 @@ class FipeDaFonte:
 
 
 @dataclass
+class IpvaNoEstado:
+    """O IPVA do veículo num estado, como a página da placa mostrou: valor_venal vezes aliquota (em %).
+
+    É estimativa: isenção (por idade, PcD, táxi...) e desconto à vista não entram. estado_da_placa diz
+    se é o estado onde o veículo está registrado, o único que vale para ele.
+    """
+
+    ano: int
+    uf: str
+    estado: str
+    valor_venal: float | None
+    aliquota: float | None
+    valor_ipva: float | None
+    estado_da_placa: bool
+    fonte: str
+
+    def para_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
 class ConsultaDePlaca:
     veiculo: Veiculo | None
     fipe: list[FipeDaFonte] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
     falhas: list[str] = field(default_factory=list)
+    ipva: list[IpvaNoEstado] = field(default_factory=list)
 
 
 def consultar_tabelafipebrasil(placa) -> ConsultaDePlaca | None:
@@ -138,7 +161,11 @@ def ler_pagina_tabelafipebrasil(placa: str, html: str) -> ConsultaDePlaca | None
     )
     fipe = [FipeDaFonte(codigo, modelo, preco)
             for codigo, modelo, preco in ler_codigos_fipe(textos, veiculo.marca, veiculo.modelo)]
-    return ConsultaDePlaca(veiculo, fipe, avisos)
+    uf_da_placa = (veiculo.uf or "").upper()
+    ipva = [IpvaNoEstado(ano, uf, estado, valor_venal, aliquota, valor_ipva,
+                         estado_da_placa=uf == uf_da_placa, fonte=FONTE_TABELAFIPEBRASIL)
+            for ano, uf, estado, valor_venal, aliquota, valor_ipva in ler_ipva(textos)]
+    return ConsultaDePlaca(veiculo, fipe, avisos, ipva=ipva)
 
 
 def consultar_parallelum(placa) -> ConsultaDePlaca | None:

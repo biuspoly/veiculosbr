@@ -54,6 +54,16 @@ test_that("FIPE pela placa", {
       expect_identical(candidatos$referencia[posicao], ou_na(esperado$referencia), label = rotulo)
     }
 
+    if (!is.null(caso$ipva)) {
+      expect_identical(nrow(resultado$ipva), length(caso$ipva), label = paste(rotulo, "- ipva"))
+      for (posicao in seq_along(caso$ipva)) {
+        esperado = caso$ipva[[posicao]]
+        for (campo in names(esperado)) {
+          expect_equal(resultado$ipva[[campo]][posicao], esperado[[campo]], label = paste(rotulo, "- ipva", campo))
+        }
+      }
+    }
+
     todos_os_avisos = paste(resultado$avisos, collapse = " | ")
     for (trecho in caso$aviso_contem) {
       expect_true(grepl(trecho, todos_os_avisos, fixed = TRUE), label = paste(rotulo, "- aviso:", trecho))

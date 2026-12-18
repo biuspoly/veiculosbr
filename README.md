@@ -27,6 +27,7 @@ vem de um lugar:
 | Tabela FIPE (`fipe_*`) | API pública do [Parallelum](https://fipe.parallelum.com.br), que repete a tabela de [veiculos.fipe.org.br](https://veiculos.fipe.org.br) | consultada na hora |
 | Tabela FIPE com `fonte = "tabelafipe"`; e o preço na busca pela placa e pelo nome, **quando o Parallelum falha** (`catalogo_preco`) | API pública do [tabelafipe.info](https://tabelafipe.info/api-tabela-fipe), um site independente que repete a tabela FIPE | consultada na hora |
 | Veículo pela placa (`fipe_por_placa`) | a página pública de placa do [tabelafipebrasil.com](https://www.tabelafipebrasil.com); e, **só quando pedida**, a busca por placa do Parallelum | consultada na hora |
+| IPVA estimado em cada estado (`ipva` de `fipe_por_placa`) | a mesma página de placa do tabelafipebrasil.com, que mostra o valor venal e a alíquota de cada estado | consultada na hora |
 
 O cadastro da placa vem de sites que não são oficiais: se estiver errado ou desatualizado lá, vem errado aqui.
 A tabela de faixas por estado é a de janeiro de 2025; faixa distribuída depois disso dá "desconhecida" até a
@@ -80,6 +81,7 @@ fipe_precos_da_marca("motos", "honda", 2005, fonte = "tabelafipe")   # as mesmas
 resultado = fipe_por_placa("ABC1D23")
 resultado$veiculo      # marca, modelo, ano, cor, cidade, cilindrada, passageiros, importado... e de qual site veio
 resultado$candidatos   # todos os códigos FIPE possíveis, com preço, confiança e semelhança
+resultado$ipva         # o IPVA estimado em cada estado; estado_da_placa = TRUE é o que vale para o veículo
 resultado$avisos       # sempre inclui o aviso de que pode estar errado
 resultado$falhas       # o que deu errado em cada fonte (ex.: o site pediu pausa)
 ```
@@ -111,7 +113,7 @@ Pela linha de comando: `python -m veiculosbr ABC1D23` mostra tudo o que o pacote
 | `fipe_marcas`, `fipe_modelos`, `fipe_anos`, `fipe_preco` | a tabela FIPE pelo catálogo |
 | `fipe_precos_da_marca` | o preço de todos os modelos de uma marca num ano, com o código FIPE de cada um |
 | `fipe_candidatos` | os modelos da FIPE parecidos com uma marca e um modelo, num ano |
-| `fipe_por_placa` | tudo junto: o veículo pela placa e os candidatos FIPE |
+| `fipe_por_placa` | tudo junto: o veículo pela placa, os candidatos FIPE e o IPVA estimado em cada estado |
 
 O código que `fipe_modelos` devolve é o do modelo no catálogo, não o código FIPE que `fipe_anos` e
 `fipe_preco` pedem. Para o preço de todos os modelos de uma marca, use `fipe_precos_da_marca`: ela faz uma
@@ -154,6 +156,21 @@ falhar (por exemplo, quando a cota do dia acaba):
   média, sem o mês e com o aviso de que não foi conferido.
 
 `fipe_candidatos`, que não parte de uma placa, aceita só os dois primeiros.
+
+### O IPVA
+
+O IPVA não muda com a placa: muda com o modelo, o ano e o estado onde o veículo está registrado. A página de
+placa do tabelafipebrasil mostra a conta em cada estado (o valor venal, que cada estado tabela do seu jeito, vezes
+a alíquota), e o pacote devolve a tabela toda em `resultado$ipva`:
+
+| ano | uf | estado | valor_venal | aliquota | valor_ipva | estado_da_placa |
+|---|---|---|---|---|---|---|
+| 2027 | SP | São Paulo | 17309 | 2 | 346.18 | FALSE |
+| 2027 | MG | Minas Gerais | 17710 | 2 | 354.20 | FALSE |
+
+Vale só a linha com `estado_da_placa = TRUE`. É estimativa: isenção (por idade, PcD, táxi...) e desconto à
+vista não entram. Nem todo estado aparece (em dezembro de 2026 faltavam Alagoas, Ceará, Mato Grosso e
+Rondônia), e a busca por placa do Parallelum não traz IPVA.
 
 ### Variáveis de ambiente
 

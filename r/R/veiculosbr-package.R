@@ -17,6 +17,7 @@
 #' | Tabela FIPE ([fipe_preco()] e afins) | API pública do Parallelum (<https://fipe.parallelum.com.br>), que repete a tabela de <https://veiculos.fipe.org.br> | consultada na hora |
 #' | Tabela FIPE com `fonte = "tabelafipe"`; e o preço na busca pela placa e pelo nome, quando o Parallelum falha (`catalogo_preco`) | API pública do tabelafipe.info (<https://tabelafipe.info/api-tabela-fipe>), um site independente que repete a tabela FIPE | consultada na hora |
 #' | Veículo pela placa ([fipe_por_placa()]) | página pública <https://www.tabelafipebrasil.com/placa/>; e, só quando pedida, a busca por placa do Parallelum | consultada na hora |
+#' | IPVA estimado em cada estado (`ipva` de [fipe_por_placa()]) | a mesma página de placa do tabelafipebrasil.com, que mostra o valor venal e a alíquota de cada estado | consultada na hora |
 #'
 #' O cadastro da placa vem de sites que não são oficiais: se estiver errado ou
 #' desatualizado lá, vem errado aqui. O nome do modelo no cadastro raramente é

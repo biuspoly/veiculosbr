@@ -37,6 +37,7 @@ from .fontes_placa import (
     FONTES_PADRAO,
     TEXTO_PAGINA_NAO_LIDA,
     TEXTO_PLACA_NAO_ENCONTRADA,
+    IpvaNoEstado,
     Veiculo,
     placa_consultar,
 )
@@ -61,6 +62,8 @@ AVISO_PRECO_SEM_CONFERIR = "O preço é o que a fonte da placa mostrou, sem conf
 AVISO_SEM_PRECO = "A fonte da placa não mostrou o código FIPE, e nenhum outro catálogo de preço respondeu."
 AVISO_TABELAFIPE = ("Preços do catálogo: dados via tabelafipe.info (Tabela FIPE), um site independente, "
                     "sem ligação com a FIPE.")
+AVISO_IPVA = ("IPVA estimado pelo tabelafipebrasil.com (valor venal vezes a alíquota de cada estado): "
+              "isenção e desconto não entram, e vale só o do estado onde o veículo está registrado.")
 # Na FIPE, estes podem estar em carros (Hilux) ou em caminhões (Daily): quem decide é o catálogo.
 SEGMENTOS_QUE_NAO_DIZEM_O_TIPO = ("CAMINHONETE", "CAMIONETA", "UTILITARIO")
 
@@ -87,6 +90,7 @@ class ResultadoFipePorPlaca:
     placa: str
     veiculo: Veiculo | None
     candidatos: list[CandidatoFipe] = field(default_factory=list)
+    ipva: list[IpvaNoEstado] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
     falhas: list[str] = field(default_factory=list)
 
@@ -95,11 +99,15 @@ def fipe_por_placa(placa, fontes=FONTES_PADRAO, conferir: bool = True,
                    maximo_candidatos: int = MAXIMO_DE_CANDIDATOS,
                    catalogo_preco=CATALOGOS_PELA_PLACA) -> ResultadoFipePorPlaca:
     """fontes: os sites que pesquisam a placa. catalogo_preco: de onde vem o preço, na ordem em que são
-    tentados: "parallelum", "tabelafipe" e "tabelafipebrasil" (o preço que a página da placa mostrou)."""
+    tentados: "parallelum", "tabelafipe" e "tabelafipebrasil" (o preço que a página da placa mostrou).
+
+    O resultado traz também o IPVA estimado em cada estado (ipva), quando a página do tabelafipebrasil
+    mostra: o IPVA não muda com a placa, e sim com o modelo, o ano e o estado do registro."""
     catalogos = validar_catalogos(catalogo_preco, CATALOGOS_PELA_PLACA)
     consulta = placa_consultar(placa, fontes)
     resultado = ResultadoFipePorPlaca(placa=placa_limpar(placa), veiculo=consulta.veiculo,
-                                      avisos=list(consulta.avisos), falhas=list(consulta.falhas))
+                                      ipva=list(consulta.ipva), avisos=list(consulta.avisos),
+                                      falhas=list(consulta.falhas))
     if consulta.veiculo is None:
         resultado.avisos.append(_aviso_sem_veiculo(consulta.falhas))
         return resultado
@@ -138,7 +146,17 @@ def fipe_por_placa(placa, fontes=FONTES_PADRAO, conferir: bool = True,
     if len(resultado.candidatos) > 1:
         resultado.avisos.append(f"{len(resultado.candidatos)} preços da FIPE podem ser deste veículo: "
                                 "todos estão na lista.")
+    resultado.avisos += _avisos_do_ipva(resultado.ipva, veiculo.uf)
     return resultado
+
+
+def _avisos_do_ipva(ipva: list[IpvaNoEstado], uf_da_placa) -> list[str]:
+    if not ipva:
+        return []
+    avisos = [AVISO_IPVA]
+    if uf_da_placa and not any(linha.estado_da_placa for linha in ipva):
+        avisos.append(f"A página não mostra o IPVA do estado da placa ({uf_da_placa}), só o dos outros estados.")
+    return avisos
 
 
 def _procurar_no_catalogo(consulta, anos_modelo, conferir, maximo_candidatos,

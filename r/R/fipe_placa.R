@@ -24,6 +24,10 @@ AVISO_TABELAFIPE = paste0(
   "Pre\u00e7os do cat\u00e1logo: dados via tabelafipe.info (Tabela FIPE), um site independente, ",
   "sem liga\u00e7\u00e3o com a FIPE."
 )
+AVISO_IPVA = paste0(
+  "IPVA estimado pelo tabelafipebrasil.com (valor venal vezes a al\u00edquota de cada estado): ",
+  "isen\u00e7\u00e3o e desconto n\u00e3o entram, e vale s\u00f3 o do estado onde o ve\u00edculo est\u00e1 registrado."
+)
 # Na FIPE, estes podem estar em carros (Hilux) ou em caminhões (Daily): quem decide é o catálogo.
 SEGMENTOS_QUE_NAO_DIZEM_O_TIPO = c("CAMINHONETE", "CAMIONETA", "UTILITARIO")
 
@@ -64,6 +68,14 @@ SEGMENTOS_QUE_NAO_DIZEM_O_TIPO = c("CAMINHONETE", "CAMIONETA", "UTILITARIO")
 #' - `"media"`: a fonte indicou mais de um código, ou não deu para conferir;
 #' - `"baixa"`: o código veio da busca por semelhança no catálogo.
 #'
+#' **IPVA.** A página do tabelafipebrasil mostra o IPVA estimado do veículo em
+#' cada estado: o valor venal (cada estado tem a sua tabela) vezes a alíquota.
+#' O IPVA não muda com a placa, e sim com o modelo, o ano e o estado do
+#' registro; só o deste último vale para o veículo (`estado_da_placa`). Isenção
+#' (por idade, PcD, táxi...) e desconto à vista não entram. Nem todo estado
+#' aparece (em dezembro de 2026 faltavam Alagoas, Ceará, Mato Grosso e
+#' Rondônia), e a busca do Parallelum não traz IPVA.
+#'
 #' @param placa Uma placa.
 #' @param fontes As fontes de placa, na ordem: `"tabelafipebrasil"` e/ou `"parallelum"`.
 #' @param conferir Conferir no catálogo FIPE os códigos que a fonte indicou.
@@ -84,7 +96,10 @@ SEGMENTOS_QUE_NAO_DIZEM_O_TIPO = c("CAMINHONETE", "CAMIONETA", "UTILITARIO")
 #'   escreve, porque ele não diz a unidade), `importado` e `final_do_chassi`;
 #'   o que a fonte não mostra fica `NA`), `candidatos` (`data.frame` com `codigo_fipe`, `modelo_fipe`,
 #'   `ano_modelo`, `combustivel`, `preco`, `referencia`, `semelhanca`,
-#'   `confianca`, `origem` e `conferido_no_catalogo`), `avisos` e `falhas`.
+#'   `confianca`, `origem` e `conferido_no_catalogo`), `ipva` (`data.frame`
+#'   com `ano`, `uf`, `estado`, `valor_venal`, `aliquota` (em %), `valor_ipva`,
+#'   `estado_da_placa` e `fonte`, na ordem do site; vazio quando a página não
+#'   mostra), `avisos` e `falhas`.
 #' @source Veja a seção "De onde vêm os dados" em [veiculosbr].
 #' @examples
 #' \dontrun{
@@ -92,6 +107,7 @@ SEGMENTOS_QUE_NAO_DIZEM_O_TIPO = c("CAMINHONETE", "CAMIONETA", "UTILITARIO")
 #' resultado = fipe_por_placa("ABC1D23")
 #' resultado$veiculo
 #' resultado$candidatos
+#' resultado$ipva[resultado$ipva$estado_da_placa, ]
 #' resultado$avisos
 #' }
 #' @export
@@ -104,6 +120,7 @@ fipe_por_placa = function(placa, fontes = "tabelafipebrasil", conferir = TRUE,
     placa = placa_limpar(placa),
     veiculo = consulta$veiculo,
     candidatos = candidatos_vazios(),
+    ipva = consulta$ipva,
     avisos = consulta$avisos,
     falhas = consulta$falhas
   )
@@ -157,8 +174,22 @@ fipe_por_placa = function(placa, fontes = "tabelafipebrasil", conferir = TRUE,
       nrow(resultado$candidatos), " pre\u00e7os da FIPE podem ser deste ve\u00edculo: todos est\u00e3o na lista."
     ))
   }
+  resultado$avisos = c(resultado$avisos, avisos_do_ipva(resultado$ipva, veiculo$uf))
   rownames(resultado$candidatos) = NULL
   resultado
+}
+
+avisos_do_ipva = function(ipva, uf_da_placa) {
+  if (nrow(ipva) == 0) {
+    return(character())
+  }
+  avisos = AVISO_IPVA
+  if (!texto_vazio(uf_da_placa) && !any(ipva$estado_da_placa)) {
+    avisos = c(avisos, paste0(
+      "A p\u00e1gina n\u00e3o mostra o IPVA do estado da placa (", uf_da_placa, "), s\u00f3 o dos outros estados."
+    ))
+  }
+  avisos
 }
 
 procurar_no_catalogo = function(consulta, anos_modelo, conferir, maximo_candidatos, catalogo) {
